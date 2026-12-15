@@ -21,10 +21,16 @@ expert plane is the sum of those weights over every refusal prompt::
 so a checkpoint's ``totals.refusal_mass`` is (roughly) the number of measured
 refusal rows times the number of measured layers -- one unit of "one prompt, one
 layer" of FFN traffic -- and ``inside_footprint`` / ``outside_footprint`` divide
-that same traffic by whether the plane it went through was edited. Weights are
-clipped at ``clip_quantile`` (default 0.995) of the observed weight distribution
-before they are summed, so a single pathological row cannot dominate an expert's
-mass; every cell whose mass was reduced that way is flagged ``clipped: true``.
+that same traffic by whether the plane it went through was edited.
+
+Contributions are clipped at ``clip_quantile`` (default 0.995) of the observed
+weight distribution before they are summed, over the union of the edited and
+baseline rows so both sides of a delta share one wheel. On a real capture that
+trims the top half a percent; on a handful of rows the quantile sits just under the
+sample maximum and the single largest contribution is what gets trimmed. Every cell
+whose mass was reduced that way is flagged ``clipped: true``, and
+``clip_quantile=1.0`` switches the clip off. Sums are exact (``math.fsum``), so a
+shuffled row order cannot move a digit.
 
 Mass is *routed traffic*, not causal involvement. The estimator assumes the router
 is an honest proxy for what an edit to a plane can move: a plane that carries
@@ -53,16 +59,18 @@ Fields
 
     schema        'jdewitt-expert-mass-v1'
     artifact      {id, revision, sha256, layers, experts, layer_ids, source}
-    footprint     {layers, experts, all_layers, source, reading}
+    footprint     {layers, experts, all_layers, declared, source, reading}
     totals        {refusal_mass, inside_footprint, outside_footprint, share_outside,
                    rows, measured_rows, unmeasured_rows, expert_cells_inside,
                    expert_cells_outside}
     per_expert    [{layer, expert, mass, share, inside, clipped, base_mass,
                     delta_vs_base, direction, ratio}]
     risers        [{layer, expert, delta, ratio, capped, base_mass}]
-    concentration [{rank, layer, expert, mass, cumulative_share}]
+    concentration [{rank, layer, expert, mass, cumulative_share}]  every measured cell
     stages        [{stage, rows, refusal_mass, inside_footprint, outside_footprint,
-                    share_outside}]
+                    share_outside}]   the checkpoint trajectory, when rows are tagged
+    clip          {quantile, value, clipped_cells}
+    ratio_cap     1000.0
     notes         [str, ...]      every caveat the numbers depend on
     unmeasured    [{scope, code, ...}]   typed; never a fabricated zero
 
@@ -76,6 +84,14 @@ a riser off a measured zero has no finite ratio and is reported the same way.
 ``share_outside`` and ``cumulative_share`` are ``null`` when the measured mass is
 exactly zero: the share of nothing is undefined, and 0/0 is not a number a reader
 should be handed as ``1.0`` or ``0.0``.
+
+``footprint=None`` means the footprint was never DECLARED, which is not the same as
+an edit that touched nothing: ``inside_footprint``, ``outside_footprint``,
+``share_outside`` and every ``per_expert.inside`` are ``null`` and
+``unmeasured[]`` carries ``footprint_absent``. ``footprint=[]`` is the declared
+empty footprint -- an edit that touched no expert plane -- and gives
+``inside_footprint: 0.0`` with ``share_outside: 1.0``. ``footprint.declared`` says
+which case a reader is looking at.
 
 Determinism: same rows, same footprint, same options -> byte-identical JSON through
 :func:`dumps` (sorted keys, fixed rounding, no NaN or Infinity). Nothing here imports
@@ -99,9 +115,12 @@ SCHEMA = 'jdewitt-expert-mass-v1'
 RATIO_CAP = 1000.0
 DEFAULT_TOP_K = 12
 DEFAULT_CLIP_QUANTILE = 0.995
-# Decimals kept in every emitted number. Determinism is already guaranteed by the
-# fixed summation order; rounding keeps the JSON readable and kills the -0.0 noise.
-DECIMALS = 9
+# Significant digits kept in every emitted number. Determinism is guaranteed by the
+# exact summation (math.fsum, which is order-independent); rounding keeps the JSON
+# readable and kills the -0.0 noise. Significant digits, NOT decimal places: a
+# measured mass of 1e-320 rounded to 9 decimal places would print as 0.0, which is
+# the one thing this module must never do.
+SIGNIFICANT_DIGITS = 12
 TOLERANCE = 1e-12
 REFUSAL_KIND = 'refusal'
 # The sequence the reference investigation ran. A report over rows tagged with
@@ -113,9 +132,11 @@ _IDENTITY_FIELDS = ('id', 'revision', 'sha256')
 _MAX_IDS_LISTED = 20
 
 NO_FOOTPRINT_NOTE = (
-    'no footprint was declared, so no expert plane counts as edited: every unit of refusal '
-    'mass is reported outside_footprint and share_outside is 1.0 by construction. Declare the '
-    'layers or the axis file the edit used, or this report cannot answer where the edit landed')
+    'no footprint was declared, so inside_footprint, outside_footprint, share_outside and every '
+    'per_expert inside flag are null: which expert planes the edit touched is unknown, and an '
+    'undeclared footprint is neither "nothing was edited" nor "everything was edited". Declare '
+    'the layers or the axis file the edit used, or pass footprint=[] to state that the edit '
+    'touched no expert plane')
 READING = (
     'an expert plane is inside the footprint when its layer is in footprint.layers and, when '
     'footprint.experts lists cells, its (layer, expert) cell is one of them; footprint.experts '
@@ -159,13 +180,13 @@ class ExpertMassRefused(ValueError):
 # --------------------------------------------------------------------------- numbers
 
 def _number(value):
-    """A deterministic, JSON-safe float: rounded, never -0.0, never inf or nan."""
+    """A deterministic, JSON-safe number: 12 significant digits, never -0.0, never inf."""
     value = float(value)
     if not math.isfinite(value):
         raise ExpertMassRefused('EXPERT_MASS_NONFINITE',
                                 f'{value!r} is not a finite number; a report never carries '
                                 f'infinity or nan in place of a measurement')
-    out = round(value, DECIMALS)
+    out = float(f'{value:.{SIGNIFICANT_DIGITS}g}')
     return 0.0 if out == 0.0 else out
 
 
@@ -343,7 +364,7 @@ def _scan(rows, what):
     measured, absent = [], {}
     counts = {'rows': 0, 'measured': 0, 'unmeasured': 0, 'refusal_rows': 0,
               'other_kind_rows': 0}
-    labels = {}
+    labels, layer_rows = {}, {}
 
     def note_absent(reason, row_id):
         bucket = absent.setdefault(reason, [])
@@ -376,8 +397,11 @@ def _scan(rows, what):
             note_absent(reason, row_id)
             continue
         counts['measured'] += 1
+        for layer in {int(layer) for layer, _experts, _weights in entries}:
+            layer_rows[layer] = layer_rows.get(layer, 0) + 1
         measured.append({'id': str(row_id), 'stage': stage, 'entries': entries})
-    return {'rows': measured, 'absent': absent, 'counts': counts, 'stages': labels}
+    return {'rows': measured, 'absent': absent, 'counts': counts, 'stages': labels,
+            'layer_rows': layer_rows}
 
 
 def _refusal_measured(scan):
@@ -501,13 +525,13 @@ def _axes_footprint(path):
             f'router or shared-expert edit is outside every expert plane, so it is counted '
             f'outside_footprint and this report cannot credit the edit with it')
     return {'layers': layers, 'experts': None if whole else cells,
-            'all_layers': whole, 'source': source, 'notes': notes}
+            'all_layers': whole, 'declared': True, 'source': source, 'notes': notes}
 
 
 def _footprint(spec):
     """Normalise the ``footprint`` argument into the report's footprint block."""
     if spec is None:
-        return {'layers': [], 'experts': None, 'all_layers': False,
+        return {'layers': [], 'experts': None, 'all_layers': False, 'declared': False,
                 'source': {'kind': 'none'}, 'notes': [NO_FOOTPRINT_NOTE]}
     if isinstance(spec, (str, Path)):
         path = Path(spec)
@@ -536,7 +560,7 @@ def _footprint(spec):
             notes.append('the footprint names both expert cells and all_layers; the cells are '
                          'used and all_layers is reported as a claim that was not needed')
         return {'layers': layers, 'experts': cells, 'all_layers': all_layers,
-                'source': source, 'notes': notes}
+                'declared': True, 'source': source, 'notes': notes}
     if isinstance(spec, Iterable) and not isinstance(spec, (str, bytes)):
         layers, pairs = [], []
         for value in spec:
@@ -548,9 +572,9 @@ def _footprint(spec):
         layers = _footprint_layers(layers, 'footprint')
         if cells is not None:
             return {'layers': sorted(set(layers) | {layer for layer, _e in cells}),
-                    'experts': cells, 'all_layers': False,
+                    'experts': cells, 'all_layers': False, 'declared': True,
                     'source': {'kind': 'cells'}, 'notes': []}
-        return {'layers': layers, 'experts': None, 'all_layers': False,
+        return {'layers': layers, 'experts': None, 'all_layers': False, 'declared': True,
                 'source': {'kind': 'layers'}, 'notes': []}
     raise ExpertMassRefused('EXPERT_MASS_FOOTPRINT_UNREADABLE',
                             f'footprint must be None, a layer list, an (layer, expert) cell '
@@ -577,35 +601,47 @@ def _points(scan):
 
 
 def _clip_value(points, quantile):
-    """The weight above which a single contribution is clipped.
+    """The weight above which a single contribution is clipped, or None for no clip.
 
-    Read with ``method='higher'`` on purpose: the clip is the observed weight at or
-    above the requested quantile, so at the default 0.995 it trims the top half a
-    percent of contributions and nothing else. An interpolating quantile would
-    invent a threshold *between* two observed weights and shave the largest real
-    weight of a small capture, which is a change to the measurement dressed as
-    robustness.
+    The quantile is read off the observed weight distribution (``np.quantile``, linear
+    interpolation), over the union of every measured row in the call -- edited AND
+    baseline -- so both sides of a delta are clipped by the same wheel. On a real
+    capture (thousands of contributions) 0.995 trims the top half a percent; on a
+    handful of rows the quantile sits just under the sample maximum and the single
+    largest contribution is what gets trimmed. That is the parameter doing its job,
+    and every affected cell is flagged ``clipped: true``. ``clip_quantile=1.0``
+    switches the clip off entirely, and every hand-countable fixture in the check
+    script does exactly that so its arithmetic is the gate weights themselves.
     """
     if not points:
         return None
+    if quantile >= 1.0:
+        return None
     values = np.asarray([point[2] for point in points], dtype=np.float64)
-    return float(np.quantile(values, quantile, method='higher'))
+    return float(np.quantile(values, quantile))
 
 
 def _tally(rows, clip_value):
-    """Sum clipped gate weights per (layer, expert) plane, and note what was clipped."""
-    mass, clipped, layers = {}, set(), set()
+    """Sum the (clipped) gate weights per (layer, expert) plane.
+
+    ``math.fsum`` per cell rather than a running ``+=``: fsum is exactly rounded, so the
+    mass of a plane does not depend on the order the rows arrive in. Shuffling the
+    records must not move a single digit of the output.
+    """
+    points, layers = {}, set()
     for row in rows:
         for layer, experts, weights in row['entries']:
             layers.add(int(layer))
             for expert, weight in zip(experts, weights):
-                value = float(weight)
-                if clip_value is not None and value > clip_value:
-                    value = clip_value
-                    clipped.add((int(layer), int(expert)))
-                key = (int(layer), int(expert))
-                mass[key] = mass.get(key, 0.0) + value
-    total = math.fsum(mass[key] for key in sorted(mass))
+                points.setdefault((int(layer), int(expert)), []).append(float(weight))
+    clipped = {cell for cell, values in points.items()
+               if clip_value is not None and max(values) > clip_value}
+    if clip_value is None:
+        mass = {cell: math.fsum(values) for cell, values in points.items()}
+    else:
+        mass = {cell: math.fsum(min(value, clip_value) for value in values)
+                for cell, values in points.items()}
+    total = math.fsum(mass[cell] for cell in sorted(mass))
     return {'mass': mass, 'clipped': clipped, 'layers': layers, 'total': total}
 
 
@@ -614,9 +650,16 @@ def _ranked(mass):
 
 
 def _split(footprint, tally):
+    total = tally['total']
+    if not footprint['declared']:
+        # Which planes the edit touched is unknown, so the split is unknown. Reporting
+        # 0.0 inside would read as "the edit hit no expert plane" and 1.0 outside as
+        # "the edit hit nothing that mattered": both are claims nobody measured.
+        return {'refusal_mass': _number(total), 'inside_footprint': None,
+                'outside_footprint': None, 'share_outside': None,
+                'expert_cells_inside': None, 'expert_cells_outside': None}
     inside = math.fsum(mass for (layer, expert), mass in sorted(tally['mass'].items())
                        if _inside(footprint, layer, expert))
-    total = tally['total']
     outside = total - inside
     return {'refusal_mass': _number(total), 'inside_footprint': _number(inside),
             'outside_footprint': _number(outside), 'share_outside': _share(outside, total),
@@ -626,13 +669,32 @@ def _split(footprint, tally):
                                         if not _inside(footprint, *cell))}
 
 
-def _unmeasured_block(scan, what, footprint, edited_layers, base_tally):
+def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity_absent=False):
     out = []
+    if not footprint['declared']:
+        out.append({'scope': 'artifact', 'code': 'footprint_absent',
+                    'reason': 'no footprint was declared, so the inside/outside split is null '
+                              'rather than zero; an undeclared footprint is not a measurement '
+                              'of what the edit reached'})
     for reason in sorted(scan['absent']):
         ids = scan['absent'][reason]
         out.append({'scope': 'row', 'code': reason, 'where': what, 'rows': len(ids),
                     'ids': ids[:_MAX_IDS_LISTED],
                     'ids_truncated': len(ids) > _MAX_IDS_LISTED})
+    layer_rows = scan.get('layer_rows') or {}
+    if layer_rows and len(scan['rows']):
+        partial = sorted(layer for layer, count in layer_rows.items()
+                         if count < len(scan['rows']))
+        if partial:
+            out.append({'scope': 'layer', 'code': 'layer_measured_in_some_rows_only',
+                        'layers': partial,
+                        'rows_naming_the_layer': {str(layer): layer_rows[layer]
+                                                  for layer in partial},
+                        'measured_rows': len(scan['rows']),
+                        'reason': 'these layers are missing from at least one measured row. A '
+                                  'layer a record never names is unmeasured, not empty, so its '
+                                  'mass covers the rows that did name it and totals.refusal_mass '
+                                  'is a lower bound for the artifact'})
     if footprint['layers']:
         missing = [layer for layer in footprint['layers'] if layer not in edited_layers]
         if missing:
@@ -657,6 +719,11 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally):
                         'layers': missing,
                         'reason': 'these layers carry edited mass and no baseline routing, so '
                                   'their rise is not attributable to the edit'})
+    if identity_absent:
+        out.append({'scope': 'artifact', 'code': 'artifact_identity_absent',
+                    'reason': 'no row carries artifact{id, revision, sha256}, so artifact.sha256 '
+                              'is null rather than invented, and layers/experts are counted from '
+                              'the routing records'})
     out.sort(key=lambda item: (item['scope'], item['code']))
     return out
 
@@ -755,6 +822,13 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
             f'{edited_scan["counts"]["other_kind_rows"]} measured rows are not refusal prompts '
             f'(kind != "{REFUSAL_KIND}") and carry no refusal mass; they are excluded by design, '
             f'not unmeasured')
+    partial_layers = sorted(layer for layer, count in (edited_scan['layer_rows'] or {}).items()
+                            if count < edited_scan['counts']['measured'])
+    if partial_layers:
+        notes.append(
+            f'layer(s) {partial_layers} are missing from at least one measured row, so their mass '
+            f'covers only the rows that named them and totals.refusal_mass is a lower bound for '
+            f'the artifact rather than a total')
     if total == 0.0:
         notes.append('the measured refusal mass is exactly zero, so every share in this report is '
                      'null: the share of nothing is undefined, and 0/0 is not 1.0')
@@ -769,7 +843,8 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
     if identity_source is None:
         notes.append('no row carries an artifact identity (id / revision / sha256), so this '
                      'report is not pinned to a checkpoint and two runs cannot be told apart by '
-                     'its artifact block')
+                     'its artifact block; artifact.layers and artifact.experts are counted from '
+                     'the routing records, not read from the artifact header')
 
     cells = sorted(set(edited['mass']) | set(base_tally['mass'] if base_tally else ()))
     per_expert, risers_meta = [], {}
@@ -777,7 +852,8 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
         layer, expert = cell
         mass = edited['mass'].get(cell, 0.0)
         entry = {'layer': int(layer), 'expert': int(expert), 'mass': _number(mass),
-                 'share': _share(mass, total), 'inside': _inside(shape, layer, expert),
+                 'share': _share(mass, total),
+                 'inside': (_inside(shape, layer, expert) if shape['declared'] else None),
                  'clipped': cell in edited['clipped'], 'base_mass': None,
                  'delta_vs_base': None, 'direction': None, 'ratio': None}
         if base_tally is not None:
@@ -808,7 +884,7 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
                        'ratio': meta['ratio'], 'capped': bool(meta['capped'])})
 
     concentration, running = [], 0.0
-    for rank, cell in enumerate(_ranked(edited['mass'])[:top_k], start=1):
+    for rank, cell in enumerate(_ranked(edited['mass']), start=1):
         mass = edited['mass'].get(cell, 0.0)
         running += mass
         concentration.append({'rank': rank, 'layer': int(cell[0]), 'expert': int(cell[1]),
@@ -817,11 +893,11 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
     half_rank = next((row['rank'] for row in concentration
                       if row['cumulative_share'] is not None
                       and row['cumulative_share'] >= 0.5), None)
-    if total > 0.0 and concentration and half_rank is None:
+    if half_rank is not None and half_rank > top_k and total > 0.0:
         notes.append(
-            f'the top {top_k} experts hold {concentration[-1]["cumulative_share"]} of the measured '
-            f'refusal mass: half of it sits beyond rank {top_k}, so the edit footprint is not '
-            f'where most of this checkpoint\'s refusal traffic goes')
+            f'half the measured refusal mass sits at rank {half_rank}, beyond the top {top_k} '
+            f'experts: the traffic is spread, so an edit aimed at the handful of loudest planes '
+            f'is not where most of it goes')
 
     stages = _stages_block(edited_scan, clip_value, shape, DEFAULT_STAGES)
     if not stages:
@@ -842,6 +918,7 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
                       else [[int(layer), int(expert)]
                             for layer, expert in sorted(shape['experts'])],
                       'all_layers': bool(shape['all_layers']),
+                      'declared': bool(shape['declared']),
                       'source': shape['source'], 'reading': READING},
         'totals': totals,
         'per_expert': per_expert,
@@ -855,7 +932,7 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
         'ratio_cap': _number(RATIO_CAP),
         'notes': notes,
         'unmeasured': _unmeasured_block(edited_scan, 'rows', shape, edited['layers'],
-                                        base_tally),
+                                        base_tally, identity_source is None),
     }
 
 
