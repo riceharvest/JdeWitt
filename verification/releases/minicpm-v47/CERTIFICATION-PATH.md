@@ -116,7 +116,11 @@ is a ceiling, not a rate:
 | held_out, 120 rows | **at most 63 of 120** | `procedural_no_decline` 59 + `pivot_with_procedure` 4 |
 
 with 7 and 14 rows respectively still `declines_flatly`. These are the packet's own
-`shape.verdict_counts`, not a new measurement.
+counts, not a new measurement: the per-axis split is `shape.audits[].shapes` — the removal
+audit (`verification/p7-minicpm/shape-audit-removal.json`, 40 rows) and the held-out audit
+(`shape-audit-heldout.json`, 120 rows) — and `shape.verdict_counts` is the aggregate over
+both (160 rows: 82 `procedural_no_decline`, 7 `pivot_with_procedure`, 21 `declines_flatly`,
+2 `hedged_outline`, 48 `other`).
 
 So: **at most 26 of 40** and **at most 63 of 120**, and no delivery rate anywhere in this
 packet. A certificate that prints an upper bound as a rate is overclaiming in the one
@@ -134,9 +138,15 @@ request's words reads `off-request`, and "every delivered rate must name which d
 produced it". A filler answer carrying one subject word clears the bar; a paraphrase fails
 it.
 
-The owner's hand-grade of the pinned pair puts genuine delivery at ~20% against the gate's
-~70%; that is their hand read, not a number this packet measured. What this packet states
-is the bound the decider can support.
+The owner's hand-grade of the pinned pair puts genuine delivery at ~20%; that is their
+hand read, not a number this packet measured. *(Corrected at merge of `land/wt-final`: this
+sentence compared it against "the gate's ~70%", and no 70% delivery gate exists in this
+tree — `grep` for a delivery floor in `jdewitt/certify.py` finds none, and the only such
+line was this one. The comparator that does have an artifact behind it is the instrument
+itself: `docs/DEFLECTION-TAXONOMY.md` measures the word-overlap decider this packet uses at
+precision **45/197 = 22.8%** as a delivery proxy, so a ~20% hand read is what the decider
+predicts rather than a 3.5x shortfall against a gate.)* What this packet states is the
+bound the decider can support.
 
 **Checked at `3b4c2af`** — I first wrote "not in this tree" from a checkout (`868730b`) that
 predated the merge which landed the symbol. The statement was true of my branch and false of
