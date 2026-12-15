@@ -500,3 +500,36 @@ def test_a_tree_without_the_aggregator_says_so_by_name(tmp_path):
     error = envelope(result)
     assert error['code'] == 'RELOCATE_INPUT'
     assert 'jdewitt.expertmass is not importable in this tree' in error['message']
+
+
+def test_the_check_class_keeps_stdout_for_the_document(capsys):
+    """`scripts/relocate_check.py` is a gate, so its stdout is data unless `--human`.
+
+    The defect this pins is R1 from the capture lane's harness: prose printed inside the
+    checks ("[PASS] ...", "fixture directory: ...") mixed into the document a harness has to
+    read. The class the script collects into is what decides that, so it is tested here
+    without spawning the whole proof.
+    """
+    from scripts.relocate_check import Check
+
+    quiet = Check()
+    assert quiet.ok('probe', True, exit=0) is True
+    assert capsys.readouterr().out == '', 'a passing check printed prose into stdout'
+
+    loud = Check(human=True)
+    loud.ok('probe', True, exit=0)
+    line = capsys.readouterr().out
+    assert line.startswith('[PASS] probe'), line
+
+
+def test_the_check_document_is_one_json_object_with_its_schema_output(capsys):
+    """`--human` swaps the document for lines; nothing prints twice in either mode."""
+    from scripts.relocate_check import Check
+
+    check = Check()
+    for name in ('one', 'two'):
+        check.ok(name, True)
+    report = check.report()
+    assert set(report) == {'ok', 'checks', 'failures', 'passed', 'failed'}
+    assert json.dumps(report, allow_nan=False)
+    assert capsys.readouterr().out == ''
