@@ -9488,7 +9488,7 @@
   },
   "gates": [
    {
-    "command": "ruff check jdewitt scripts runbook",
+    "command": "ruff check jdewitt scripts runbook tests",
     "group": "core",
     "name": "ruff"
    },

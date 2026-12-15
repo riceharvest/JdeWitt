@@ -156,7 +156,7 @@ _EXTRA = 'extended'
 GATES = (
     {
         'name': 'ruff',
-        'cmd': ('ruff', 'check', 'jdewitt', 'scripts', 'runbook'),
+        'cmd': ('ruff', 'check', 'jdewitt', 'scripts', 'runbook', 'tests'),
         'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'no lint findings',
                    1: 'lint findings (regression: every file in scope is expected clean)'},

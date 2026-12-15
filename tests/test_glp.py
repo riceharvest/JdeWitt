@@ -187,7 +187,6 @@ def test_a_projective_container_is_refused_by_the_additive_path(tmp_path):
 
 def test_the_same_refusal_arrives_through_the_cli_envelope(tmp_path):
     """A refusal, not a traceback: the code is on stderr and the exit is non-zero."""
-    from jdewitt.gguf_search import load_axis_source
 
     path = _glp_shaped(tmp_path)
     script = (
@@ -378,7 +377,6 @@ def test_apply_prints_the_serve_hf_line_that_runs_it(container):
 # --------------------------------------------------------------------------- bake
 
 def test_bake_projects_the_same_operator_into_a_weight_plan(container, tmp_path):
-    from jdewitt.ggufio import dequantize_tensor
 
     path, directions, _report = container
     artifact = _artifact(tmp_path)
@@ -402,7 +400,6 @@ def test_bake_projects_the_same_operator_into_a_weight_plan(container, tmp_path)
 def test_bake_writes_a_delta_that_lands_through_gguf_edit(container, tmp_path):
     """emit -> bake -> gguf-delta-pack -> gguf-edit -> re-measure, the plan's own next steps."""
     from jdewitt.agent import gguf_delta_pack, gguf_edit
-    from jdewitt.ggufio import dequantize_tensor
 
     path, directions, _report = container
     artifact = _artifact(tmp_path)
