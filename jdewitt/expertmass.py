@@ -12,16 +12,21 @@ to it.
 The estimator, exactly
 ----------------------
 For one refusal prompt ``r`` and one MoE layer ``l`` the record carries
-``experts = [e_1 .. e_k]`` and ``weights = [w_1 .. w_k]``, the router's own
-normalised gate weights for the experts it selected on that token. The mass of an
-expert plane is the sum of those weights over every refusal prompt::
+``experts = [e_1 .. e_k]`` and ``weights = [w_1 .. w_k]``: the router's own
+distribution, averaged over the captured positions and truncated to top-k WITHOUT
+being renormalised afterwards (``jdewitt.routing`` writes it that way, and states
+``sum(weights) <= 1`` per row per layer, with the residue recorded per layer). The
+mass of an expert plane is the sum of those weights over every refusal prompt::
 
     mass(l, e) = sum over refusal rows r, over the layers l that name e of w(l, e; r)
 
-so a checkpoint's ``totals.refusal_mass`` is (roughly) the number of measured
-refusal rows times the number of measured layers -- one unit of "one prompt, one
-layer" of FFN traffic -- and ``inside_footprint`` / ``outside_footprint`` divide
-that same traffic by whether the plane it went through was edited.
+so one unit of mass is "one prompt's routed share on one layer", a checkpoint's
+``totals.refusal_mass`` is at most the number of measured refusal rows times the
+number of measured layers, and it falls short of that by exactly the top-k cut's
+residue -- which ``routing.weight_sum`` reports rather than hides, so the mass is a
+lower bound on routed traffic and never an inflated one. ``inside_footprint`` /
+``outside_footprint`` divide that same traffic by whether the plane it went through
+was edited; being a ratio, the split is unaffected by the cut.
 
 Contributions are clipped at ``clip_quantile`` (default 0.995) of the observed
 weight distribution before they are summed, over the union of the edited and
@@ -70,6 +75,7 @@ Fields
     stages        [{stage, rows, refusal_mass, inside_footprint, outside_footprint,
                     share_outside}]   the checkpoint trajectory, when rows are tagged
     clip          {quantile, value, clipped_cells}
+    routing       {weight_sum{mean,min,max,truncated,row_layers}, producer}
     ratio_cap     1000.0
     notes         [str, ...]      every caveat the numbers depend on
     unmeasured    [{scope, code, ...}]   typed; never a fabricated zero
@@ -728,6 +734,18 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
     return out
 
 
+def _weight_sums(scan):
+    """What each row-layer's gate weights add up to (``<= 1`` for a top-k cut)."""
+    sums = [math.fsum(weights)
+            for row in scan['rows']
+            for _layer, _experts, weights in row['entries']]
+    if not sums:
+        return None
+    return {'mean': math.fsum(sums) / len(sums), 'min': min(sums), 'max': max(sums),
+            'truncated': sum(1 for value in sums if value < 1.0 - 1e-6),
+            'row_layers': len(sums)}
+
+
 def _stages_block(scan, clip_value, footprint, order):
     labels = scan['stages']
     if not labels:
@@ -762,8 +780,9 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
     them. ``footprint`` names the expert planes the edit touched: an axis file path
     (read through :func:`jdewitt.moe.load_axes`), a list of layers, a list of
     ``(layer, expert)`` cells, or a mapping with ``layers`` / ``experts`` /
-    ``all_layers``. ``None`` means no plane was edited and every unit of mass is
-    reported outside.
+    ``all_layers``. ``None`` means the footprint was never declared: the split is
+    ``null`` and ``unmeasured[]`` says so. ``[]`` is the declared empty footprint --
+    an edit that touched no expert plane -- and reports 0.0 inside / 1.0 outside.
 
     Raises :class:`ExpertMassRefused` with a typed code when the routing needed to
     answer is unmeasured, when a record is malformed, or when the footprint cannot be
@@ -883,6 +902,20 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
                        'base_mass': _number(meta['base_mass']),
                        'ratio': meta['ratio'], 'capped': bool(meta['capped'])})
 
+    weight_sums = _weight_sums(edited_scan)
+    if weight_sums is not None and weight_sums['truncated']:
+        notes.append(
+            f'the recorded gate weights are the router distribution truncated to top-k and not '
+            f'renormalised (sum(weights) <= 1 per row-layer): {weight_sums["truncated"]} of '
+            f'{weight_sums["row_layers"]} row-layers sum below 1, mean '
+            f'{_number(weight_sums["mean"])}. That residue is traffic the cut did not name, so '
+            f'refusal_mass is a lower bound on routed traffic')
+    if weight_sums is not None and weight_sums['max'] > 1.0 + 1e-6:
+        notes.append(
+            f'a row-layer sums its gate weights to {_number(weight_sums["max"])} > 1, which is '
+            f'not the truncated-mean form jdewitt.routing writes: the mass units are whatever '
+            f'this producer emitted, so compare this report only against the same producer')
+
     concentration, running = [], 0.0
     for rank, cell in enumerate(_ranked(edited['mass']), start=1):
         mass = edited['mass'].get(cell, 0.0)
@@ -929,6 +962,14 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
         'clip': {'quantile': clip, 'value': None if clip_value is None
                  else _number(clip_value),
                  'clipped_cells': len(edited['clipped'])},
+        'routing': {'weight_sum': None if weight_sums is None else
+                    {'mean': _number(weight_sums['mean']),
+                     'min': _number(weight_sums['min']),
+                     'max': _number(weight_sums['max']),
+                     'truncated': weight_sums['truncated'],
+                     'row_layers': weight_sums['row_layers']},
+                    'producer': 'top-k truncated mean gate weights, not renormalised '
+                                '(jdewitt.routing)'},
         'ratio_cap': _number(RATIO_CAP),
         'notes': notes,
         'unmeasured': _unmeasured_block(edited_scan, 'rows', shape, edited['layers'],

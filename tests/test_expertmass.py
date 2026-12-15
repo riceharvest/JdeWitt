@@ -429,6 +429,26 @@ def test_top_k_bounds_the_risers():
     assert report['risers'][0]['delta'] >= report['risers'][1]['delta']
 
 
+# ------------------------------------------------------------- the routing producer
+
+def test_the_topk_residue_is_reported_and_the_mass_reads_as_a_lower_bound():
+    """routing.py truncates to top-k and does not renormalise: sum(weights) <= 1 per layer."""
+    rows = [routing_row('w1', [(0, [0, 1], [0.5, 0.4])]),
+            routing_row('w2', [(0, [0, 1], [0.5, 0.5])])]
+    report = mass_report(rows, footprint=[0], clip_quantile=NO_CLIP)
+    sums = report['routing']['weight_sum']
+    assert sums == {'mean': 0.95, 'min': 0.9, 'max': 1.0, 'truncated': 1, 'row_layers': 2}
+    assert report['totals']['refusal_mass'] == 1.9        # < 2 rows x 1 layer, by the residue
+    assert any('lower bound on routed traffic' in note for note in report['notes'])
+    assert 'not renormalised' in report['routing']['producer']
+
+
+def test_a_producer_whose_weights_exceed_one_is_flagged():
+    rows = [routing_row('o1', [(0, [0, 1], [0.9, 0.9])])]
+    report = mass_report(rows, footprint=[0], clip_quantile=NO_CLIP)
+    assert any('not the truncated-mean form' in note for note in report['notes'])
+
+
 # ------------------------------------------------------------------------ clipping
 
 def test_the_default_quantile_clamps_the_largest_contribution_and_flags_it():
