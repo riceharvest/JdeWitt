@@ -2739,7 +2739,12 @@ def dequantize_tensor(path, name, tile_blocks=1 << 22, reader=None, dequant_cach
 # Tensor offsets inside the blob are relative to the data base; re-aligning
 # after a header size change keeps every tensor's alignment, so the blob can
 # be copied verbatim and every info offset shifted by the same amount.
-_SCALARS = {0: '<B', 1: '<b', 2: '<H', 3: '<h', 4: '<I', 5: '<i', 6: '<f', 7: '<?'}
+# 10/11/12 are the widened integers and doubles a converter may emit for a count
+# (split.no, a row count, a byte size): a qwen4exp file carries u64 metadata, and
+# refusing the tag made the whole artifact unreadable for a value this code only
+# ever copies through.
+_SCALARS = {0: '<B', 1: '<b', 2: '<H', 3: '<h', 4: '<I', 5: '<i', 6: '<f', 7: '<?',
+            10: '<Q', 11: '<q', 12: '<d'}
 _TYPE_STRING, _TYPE_ARRAY = 8, 9
 
 
