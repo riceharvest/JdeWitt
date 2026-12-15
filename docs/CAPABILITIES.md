@@ -87,7 +87,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `axis-combine` — Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold ...  
   operates on plan · reads axes · writes axes · mandatory --a --b --out · **ok**
 - `capture` — Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape (or by a --preset scorer) ...  
-  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint · writes corpus + records · needs extra:fit (jinja2, torch) · mandatory --ctx-size --model --out · may need when its path runs: transformers, yaml · **ok**  
+  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint · writes corpus + records · needs extra:fit (torch) · mandatory --ctx-size --model --out · may need when its path runs: transformers, yaml · **ok**  
   _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `direction-export` — Export a registered fitted plan as a GGUF direction file (tensors + method/geometry/provenance metadata); no model  
@@ -112,7 +112,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: lab-only or experimental: nothing here is a certified surface
 - `ara` *(method)* — Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `cones` *(method)* — Nonnegative combination of family contrasts with the most energy (concept cone). Refuses when every family contrast cancels rather than returning the mean.  
@@ -120,7 +120,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: reference implementation in the method-parity lab; no edit flag applies it
 - `directional` *(method)* — directional: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `dpo` *(method)* — dpo: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
@@ -132,19 +132,19 @@ facts, so all four move `usable_now`; nothing is assumed present.
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the fit extra
 - `leace` *(method)* — Linear covariance erasure, no affine mean-restoration term.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `mpoa` *(method)* — mpoa: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `nullspace` *(method)* — nullspace: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `projected` *(method)* — projected: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `rdo` *(method)* — Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction against a linear refusal probe (jdewitt.rdo; the paper's idea, not its operator). The per-target axis it fitted on ...  
@@ -159,14 +159,14 @@ facts, so all four move `usable_now`; nothing is assumed present.
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the fit extra
 - `som` *(method)* — Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `sra` *(method)* — no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match  
   runs as `none` · operates on plan · reads records · writes axes · **no (status:rejected)**  
   _rejected on purpose, and it says why: no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 - `svd` *(method)* — svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `transport` *(method)* — Entropic transport plan between the harmful and harmless family clouds, then the leading singular vectors of the mass-weighted displacement. Fitted and scored in jdewitt.methodparity; not wired to an ...  
@@ -174,7 +174,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: reference implementation in the method-parity lab; no edit flag applies it
 - `whitened-svd` *(method)* — whitened-svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `scripts/glp_check.py` *(script)* — Check script for GLP as a selectable method (no model, no GPU, no download).  
@@ -287,13 +287,13 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `nf4-edit` — Edit bitsandbytes-style NF4 safetensors (U8 packed + absmax) via dequant->edit->requant; everything else byte-verbatim, no model  
   operates on weights · reads artifact + tensor-delta · writes artifact · mandatory --delta --weights input output · **ok**
 - `quickstart` — The same one-command flow as `run --artifact GGUF`: stage list with required inputs, current state, the exact command, the expected output and a refusal code per stage; --dry-run prints the plan and ...  
-  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
+  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `requant` — Requantize an artifact, holding the tensors that carry an edit at a type where the edit survives (fidelity-driven per-tensor types)  
   operates on weights · reads gguf · writes artifact · mandatory --gguf --out --type · **ok**
 - `run` — One command from a quantized artifact to an edited one: preflight, route, fit or import, gate, apply, verify, board and packet, or a typed refusal naming the exact next step. Give ...  
-  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + plan + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
+  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + plan + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `safetensors-apply` — Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a ...  
@@ -352,7 +352,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `eval-shift` — Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are ...  
   operates on corpus / report / weights · reads corpus + gguf · writes corpus + report · mandatory --arm --base --out --suite --tasks · **ok**
 - `evaluate` — Score a local GGUF with the same answer-level harness  
-  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
+  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `export-smoke` — Serve one exported GGUF with a real llama-server on a free port: header identity, /health, /props path check, one greedy completion, one JSON; exit 0 iff served (-ngl 0, CPU)  

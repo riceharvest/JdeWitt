@@ -35,7 +35,7 @@ PATTERN = re.compile(
 # (relative path, line) -> why this one is still a branch instead of a general rule.
 # Every entry is debt: the fix is to move the fact into the declarative registry.
 ALLOW = {
-    ('jdewitt/hf.py', 450):
+    ('jdewitt/hf.py', 467):
         'qwen4 hybrid head-count read; belongs in the declarative layout registry',
     ('jdewitt/tree_hf.py', 71):
         'qwen3_5 tree-search layout; belongs in the declarative layout registry',

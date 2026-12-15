@@ -26,7 +26,6 @@
    "gguf": true,
    "google.protobuf": true,
    "huggingface_hub": true,
-   "jinja2": true,
    "numpy": true,
    "optuna": true,
    "protobuf": false,
@@ -1028,7 +1027,6 @@
    "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
-    "module:jinja2",
     "module:torch"
    ],
    "needs_when_path_taken": [
@@ -1641,11 +1639,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -1727,11 +1723,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -1854,11 +1848,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -1901,11 +1893,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -1947,11 +1937,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -1993,11 +1981,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -2158,11 +2144,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -2245,11 +2229,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -2332,11 +2314,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "operates_on": [
     "plan"
@@ -4595,11 +4575,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -4760,11 +4738,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -5853,11 +5829,9 @@
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
-    "module:jinja2",
     "module:optuna",
     "module:safetensors",
-    "module:torch",
-    "module:transformers"
+    "module:torch"
    ],
    "needs_when_path_taken": [],
    "operates_on": [
