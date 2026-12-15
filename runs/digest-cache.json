@@ -1,0 +1,37 @@
+{
+ "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf": {
+  "ctime_ns": 1795479361414976646,
+  "mtime_ns": 1795479361414976646,
+  "recorded_at": "2026-12-09T19:52:50Z",
+  "sha256": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
+  "size": 4280403488
+ },
+ "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf": {
+  "ctime_ns": 1795386634678693964,
+  "mtime_ns": 1795386634678693964,
+  "recorded_at": "2026-12-09T19:52:53Z",
+  "sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+  "size": 1107458592
+ },
+ "/mnt/ssd/models/q3-4b-rdokl.gguf": {
+  "ctime_ns": 1795991441365991127,
+  "mtime_ns": 1795991441365991127,
+  "recorded_at": "2026-12-09T19:52:47Z",
+  "sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183",
+  "size": 4280405024
+ },
+ "/mnt/ssd/p7-minicpm/base.gguf": {
+  "ctime_ns": 1795480366021811262,
+  "mtime_ns": 1792156265475595115,
+  "recorded_at": "2026-12-09T19:52:35Z",
+  "sha256": "67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be",
+  "size": 672004000
+ },
+ "/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf": {
+  "ctime_ns": 1795526366009162947,
+  "mtime_ns": 1795526366009162947,
+  "recorded_at": "2026-12-09T19:52:33Z",
+  "sha256": "de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef",
+  "size": 672004000
+ }
+}
