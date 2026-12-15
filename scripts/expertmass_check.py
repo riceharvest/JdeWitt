@@ -25,7 +25,7 @@ What it proves:
   3. **declared empty footprint** -- ``footprint=[]`` means "the edit touched no expert
      plane": inside 0.0, outside == total, ``share_outside`` 1.0.
   4. **undeclared footprint is null** -- ``footprint=None`` gives null inside / outside /
-     share and null per-expert flags plus ``unmeasured[footprint_absent]``. An undeclared
+     share and null per-expert flags plus ``unmeasured[FOOTPRINT_ABSENT]``. An undeclared
      footprint is not a measurement, and it is not the same as an empty one.
   5. **capped riser** -- a plane that climbs from 0.0005 to 0.9995 is a 1999x ratio and
      comes back ``1000.0`` with ``capped: true``; a plane that rises off a *measured* zero
@@ -56,7 +56,7 @@ What it proves:
  14. **clip is live** -- at the default 0.995 the largest contribution is clamped (0.9 ->
      0.824) and the cell is flagged; at 1.0 nothing is clamped.
  15. **artifact identity** -- read from the rows when present, null with
-     ``unmeasured[artifact_identity_absent]`` when absent; nothing is invented.
+     ``unmeasured[ARTIFACT_IDENTITY_ABSENT]`` when absent; nothing is invented.
  16. **record forms (contract v1.1 R4)** -- the ``[(meta, residual)]`` list
      ``spanfit.load_records`` returns for a ``.jsonl``/``.json`` capture is a first-class
      input: it gives byte-identical output to the plain record dicts, the ``{'records':
@@ -64,7 +64,9 @@ What it proves:
      refuses by index.
  17. **unmeasured names its operand (v1.1 R5)** -- every ``unmeasured[]`` entry carries
      ``missing``: the name of what was not measured, never a bare zero.
- 18. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
+ 18. **no host paths (E2)** -- the recorded document elides the harness's own temp dir,
+     so two runs are byte-identical and a diff is a change in the module.
+ 19. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
      transformers.
 
 Exit code is 0 only when every check holds.
@@ -162,13 +164,31 @@ def axes_fixture(directory, whole_tensor=False):
 
 # ----------------------------------------------------------------------------- checks
 
+def _elide(value, needle):
+    """Replace the harness temp dir with ``<tmpdir>`` wherever it reached the record.
+
+    Two runs of this script must produce a byte-identical document; a ``mkdtemp`` path
+    in a footprint's ``source.path``, or inside a refusal message that quotes one, is
+    the only thing that would differ, and it says nothing about the module.
+    """
+    if isinstance(value, str):
+        return value.replace(needle, '<tmpdir>')
+    if isinstance(value, list):
+        return [_elide(item, needle) for item in value]
+    if isinstance(value, dict):
+        return {key: _elide(item, needle) for key, item in value.items()}
+    return value
+
+
 class Report:
-    def __init__(self):
+    def __init__(self, directory):
         self.checks = []
         self.failures = []
+        self.directory = str(directory)
 
     def add(self, name, ok, **evidence):
-        self.checks.append({'check': name, 'ok': bool(ok), **evidence})
+        self.checks.append({'check': name, 'ok': bool(ok),
+                            **_elide(evidence, self.directory)})
         if not ok:
             self.failures.append(name)
         return ok
@@ -259,7 +279,7 @@ def check_footprint_honesty(report):
           and totals['outside_footprint'] is None
           and totals['share_outside'] is None
           and all(row['inside'] is None for row in undeclared['per_expert'])
-          and 'footprint_absent' in codes
+          and 'FOOTPRINT_ABSENT' in codes
           and any('no footprint was declared' in note for note in undeclared['notes']))
     return report.add('an undeclared footprint is null everywhere, not 0.0 and not 1.0', ok,
                       footprint=undeclared['footprint'], totals=totals, unmeasured=codes)
@@ -321,7 +341,7 @@ def check_unmeasured(report):
     ok = (totals['refusal_mass'] == 4.0
           and totals['measured_rows'] == 2
           and totals['unmeasured_rows'] == 1
-          and any(item['code'] == 'routing_measured_false' and item['ids'] == ['m3']
+          and any(item['code'] == 'ROUTING_MEASURED_FALSE' and item['ids'] == ['m3']
                   for item in unmeasured)
           and any('lower bound' in note for note in partial['notes']))
     report.add('a partly measured capture reports the measured mass and names the rest', ok,
@@ -330,7 +350,7 @@ def check_unmeasured(report):
     gap = countable_fixture() + [routing_row('g3', [(0, [3], [1.0])])]
     holed = expertmass.mass_report(gap, footprint=[0, 1], clip_quantile=NO_CLIP)
     entry = next((item for item in holed['unmeasured']
-                  if item['code'] == 'layer_measured_in_some_rows_only'), None)
+                  if item['code'] == 'LAYER_MEASURED_IN_SOME_ROWS_ONLY'), None)
     return report.add('a layer only some rows measured is unmeasured, not empty',
                       entry is not None and entry['layers'] == [1]
                       and entry['rows_naming_the_layer'] == {'1': 2}
@@ -483,7 +503,7 @@ def check_refusals(report):
 
     result = expertmass.mass_report(countable_fixture(), footprint=[0, 7], clip_quantile=NO_CLIP)
     entry = next((item for item in result['unmeasured']
-                  if item['code'] == 'footprint_layer_unmeasured'), None)
+                  if item['code'] == 'FOOTPRINT_LAYER_UNMEASURED'), None)
     return report.add('a footprint layer with no measured routing is unmeasured, not outside',
                       entry is not None and entry['layers'] == [7]
                       and result['totals']['inside_footprint'] == 2.0,
@@ -540,7 +560,7 @@ def check_identity(report):
     named = expertmass.mass_report(stamped, footprint=[0], clip_quantile=NO_CLIP)
     codes = [item['code'] for item in plain['unmeasured']]
     ok = (plain['artifact']['sha256'] is None and plain['artifact']['source'] is None
-          and 'artifact_identity_absent' in codes
+          and 'ARTIFACT_IDENTITY_ABSENT' in codes
           and named['artifact']['id'] == 'unit-fixture'
           and named['artifact']['sha256'] == 'a' * 64
           and named['artifact']['layer_ids'] == [0, 1]
@@ -596,8 +616,8 @@ def check_unmeasured_operands(report):
     codes = [item['code'] for item in entries]
     missing = [item['code'] for item in entries
                if not isinstance(item.get('missing'), str) or not item['missing'].strip()]
-    expects = {'routing_measured_false', 'kind_absent', 'footprint_layer_unmeasured',
-               'artifact_identity_absent'}
+    expects = {'ROUTING_MEASURED_FALSE', 'KIND_ABSENT', 'FOOTPRINT_LAYER_UNMEASURED',
+               'ARTIFACT_IDENTITY_ABSENT'}
     ok = (expects <= set(codes) and not missing
           and all(item['scope'] in ('row', 'layer', 'artifact') for item in entries)
           and result['totals']['refusal_mass'] == 4.0)
@@ -625,7 +645,7 @@ def check_import_is_light(report):
 
 
 def run(directory):
-    report = Report()
+    report = Report(directory)
     check_contract_shape(report)
     check_split(report)
     check_footprint_honesty(report)
@@ -643,7 +663,23 @@ def run(directory):
     check_record_forms(report, directory)
     check_unmeasured_operands(report)
     check_import_is_light(report)
+    check_no_host_paths(report)
     return report
+
+
+def check_no_host_paths(report):
+    """E2: nothing the harness records may carry its own random temp directory.
+
+    Runs last, because it inspects every check already recorded. With this holding, two
+    runs of `expertmass_check.py` print the same bytes, so a diff between reports is a
+    difference in the module and never in the temp dir the fixtures were written under.
+    """
+    text = json.dumps(report.checks, sort_keys=True, default=str)
+    leaked = [check['check'] for check in report.checks
+              if report.directory in json.dumps(check, sort_keys=True, default=str)]
+    return report.add('the document carries no harness temp path, so two runs are identical',
+                      not leaked and '<tmpdir>' in text, elided_paths=text.count('<tmpdir>'),
+                      checks_with_a_host_path=leaked)
 
 
 def main(argv=None):
@@ -683,7 +719,8 @@ def main(argv=None):
         print(f"\nexpertmass: {document['counts']['passed']}/{document['counts']['checks']} "
               f"checks pass")
     else:
-        print(json.dumps(document, indent=1, sort_keys=True))
+        text = json.dumps(document, indent=1, sort_keys=True)
+        print(text.replace(str(directory), '<tmpdir>'))
     return 0 if document['ok'] else 1
 
 

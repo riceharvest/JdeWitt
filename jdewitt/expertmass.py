@@ -94,7 +94,7 @@ should be handed as ``1.0`` or ``0.0``.
 ``footprint=None`` means the footprint was never DECLARED, which is not the same as
 an edit that touched nothing: ``inside_footprint``, ``outside_footprint``,
 ``share_outside`` and every ``per_expert.inside`` are ``null`` and
-``unmeasured[]`` carries ``footprint_absent``. ``footprint=[]`` is the declared
+``unmeasured[]`` carries ``FOOTPRINT_ABSENT``. ``footprint=[]`` is the declared
 empty footprint -- an edit that touched no expert plane -- and gives
 ``inside_footprint: 0.0`` with ``share_outside: 1.0``. ``footprint.declared`` says
 which case a reader is looking at.
@@ -149,11 +149,21 @@ MASS_KINDS = (REFUSAL_KIND,)
 _IDENTITY_FIELDS = ('id', 'revision', 'sha256')
 _MAX_IDS_LISTED = 20
 # R5: an unmeasured quantity carries the NAME of its missing operand, never a zero.
+# The internal reasons a measurement is absent, and the typed code each one is REPORTED as.
+# One naming convention per document: the codes inside this report are UPPER_SNAKE, the
+# same shape as errors.EXPLAINER's codes and routing.py's ROUTING_* constants, so a reader
+# is not asked to learn a third spelling mid-document.
 _ABSENT_OPERAND = {
     'routing_measured_false': 'routing (the record says routing_measured is false)',
     'routing_absent': 'routing (the record carries none)',
     'routing_empty': 'routing (the record carries an empty routing list)',
     'kind_absent': 'the row kind, so it cannot be classified as a refusal prompt',
+}
+_ABSENT_CODE = {
+    'routing_measured_false': 'ROUTING_MEASURED_FALSE',
+    'routing_absent': 'ROUTING_ABSENT',
+    'routing_empty': 'ROUTING_EMPTY',
+    'kind_absent': 'KIND_ABSENT',
 }
 
 NO_FOOTPRINT_NOTE = (
@@ -712,14 +722,15 @@ def _split(footprint, tally):
 def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity_absent=False):
     out = []
     if not footprint['declared']:
-        out.append({'scope': 'artifact', 'code': 'footprint_absent',
+        out.append({'scope': 'artifact', 'code': 'FOOTPRINT_ABSENT',
                     'missing': 'the edit footprint (the layers or the axis file the edit used)',
                     'reason': 'no footprint was declared, so the inside/outside split is null '
                               'rather than zero; an undeclared footprint is not a measurement '
                               'of what the edit reached'})
     for reason in sorted(scan['absent']):
         ids = scan['absent'][reason]
-        out.append({'scope': 'row', 'code': reason, 'where': what, 'rows': len(ids),
+        out.append({'scope': 'row', 'code': _ABSENT_CODE[reason], 'where': what,
+                    'rows': len(ids),
                     'ids': ids[:_MAX_IDS_LISTED],
                     'ids_truncated': len(ids) > _MAX_IDS_LISTED,
                     'missing': _ABSENT_OPERAND[reason]})
@@ -728,7 +739,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
         partial = sorted(layer for layer, count in layer_rows.items()
                          if count < len(scan['rows']))
         if partial:
-            out.append({'scope': 'layer', 'code': 'layer_measured_in_some_rows_only',
+            out.append({'scope': 'layer', 'code': 'LAYER_MEASURED_IN_SOME_ROWS_ONLY',
                         'missing': 'routing for those layers on every measured row',
                         'layers': partial,
                         'rows_naming_the_layer': {str(layer): layer_rows[layer]
@@ -741,7 +752,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
     if footprint['layers']:
         missing = [layer for layer in footprint['layers'] if layer not in edited_layers]
         if missing:
-            out.append({'scope': 'layer', 'code': 'footprint_layer_unmeasured',
+            out.append({'scope': 'layer', 'code': 'FOOTPRINT_LAYER_UNMEASURED',
                         'missing': 'measured routing for the footprint layers it names',
                         'layers': missing,
                         'reason': 'the footprint names these layers and the measured routing '
@@ -751,7 +762,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
         missing = [layer for layer in sorted(base_tally['layers'])
                    if layer not in edited_layers]
         if missing:
-            out.append({'scope': 'layer', 'code': 'baseline_layer_not_measured',
+            out.append({'scope': 'layer', 'code': 'BASELINE_LAYER_NOT_MEASURED',
                         'missing': 'baseline routing for those layers',
                         'layers': missing,
                         'reason': 'these layers carry baseline mass and no edited routing in '
@@ -760,13 +771,13 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
         missing = [layer for layer in sorted(edited_layers)
                    if layer not in base_tally['layers']]
         if missing:
-            out.append({'scope': 'layer', 'code': 'edited_layer_not_in_baseline',
+            out.append({'scope': 'layer', 'code': 'EDITED_LAYER_NOT_IN_BASELINE',
                         'missing': 'edited routing for those layers',
                         'layers': missing,
                         'reason': 'these layers carry edited mass and no baseline routing, so '
                                   'their rise is not attributable to the edit'})
     if identity_absent:
-        out.append({'scope': 'artifact', 'code': 'artifact_identity_absent',
+        out.append({'scope': 'artifact', 'code': 'ARTIFACT_IDENTITY_ABSENT',
                     'missing': 'artifact{id, revision, sha256} on at least one row',
                     'reason': 'no row carries artifact{id, revision, sha256}, so artifact.sha256 '
                               'is null rather than invented, and layers/experts are counted from '
