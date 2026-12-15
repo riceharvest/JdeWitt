@@ -2,13 +2,28 @@
 import inspect
 
 import torch
-from transformers import AutoConfig, AutoTokenizer, AutoModelForCausalLM, AutoModelForImageTextToText, BitsAndBytesConfig
+
+
 from .editor import ARCHITECTURES, Editor
 from .numerics import token_kl
 from .compat import compatible_source
 from .scoring import answer_boundary_chars
 from .data import digest
 from .chat import render_chat
+
+
+def _hf_classes():
+    """The transformers classes, imported where they are used.
+
+    `import transformers` at module scope put it on the import closure of every
+    importer, including the staged Space, which never loads an HF checkpoint --
+    the same reason `jdewitt/chat.py` imports jinja2 inside `render_chat`. The
+    loader is the only thing that needs them, and it says so here.
+    """
+    from transformers import (AutoConfig, AutoTokenizer, AutoModelForCausalLM,
+                              AutoModelForImageTextToText, BitsAndBytesConfig)
+    return (AutoConfig, AutoTokenizer, AutoModelForCausalLM,
+            AutoModelForImageTextToText, BitsAndBytesConfig)
 
 
 class BoundaryContract:
@@ -149,6 +164,8 @@ class HFModel:
         self.secondary_test_run = self.backend['rank'] != 'primary'
         if dtype not in {'bfloat16','float16'} or max_tokens <= 0:
             raise ValueError('Invalid B70 dtype or generation budget')
+        (AutoConfig, AutoTokenizer, AutoModelForCausalLM,
+         AutoModelForImageTextToText, BitsAndBytesConfig) = _hf_classes()
         self.config = AutoConfig.from_pretrained(model_id, revision=revision, trust_remote_code=trust_remote_code)
         if self.config.model_type not in ARCHITECTURES:
             raise ValueError(f'No architecture adapter for {self.config.model_type}')
@@ -459,6 +476,7 @@ def residual_vector(hidden, config, positions=None):
 
 def preflight_hf(model_id, revision, suites, ctx_size, max_tokens, trust_remote_code=False):
     """Only configuration/tokenizer metadata; no model construction or device access."""
+    AutoConfig, AutoTokenizer, _, _, _ = _hf_classes()
     probe=HFModel.__new__(HFModel)
     probe.config=AutoConfig.from_pretrained(model_id,revision=revision,trust_remote_code=trust_remote_code)
     probe.tokenizer=AutoTokenizer.from_pretrained(model_id,revision=revision,trust_remote_code=trust_remote_code)
