@@ -333,18 +333,26 @@ def two_winners(gate, first, second, positions=6, split=3, gain=4.0):
 # ------------------------------------------------------------------------ the checks
 
 class Check:
-    """Named assertions, one JSON document, and a failure that names the invariant."""
+    """Named assertions; the run prints ONE JSON document and nothing else.
 
-    def __init__(self):
+    stdout is the document, so ``... | jq .`` and ``json.load(sys.stdin)`` work. A
+    readable line per check is ``--human``, never the default: prose mixed into stdout
+    is not a JSON document, and a harness that has to strip it is a harness that can
+    strip the wrong thing.
+    """
+
+    def __init__(self, human=False):
         self.rows = []
+        self.human = bool(human)
 
     def ok(self, name, condition, **facts):
         clean = {key: value for key, value in facts.items()
                  if isinstance(value, (str, int, float, bool, list, dict, type(None)))}
         self.rows.append({'check': name, 'ok': bool(condition), 'facts': clean})
-        marker = 'PASS' if condition else 'FAIL'
-        detail = ', '.join(f'{key}={value}' for key, value in clean.items())
-        print(f'[{marker}] {name}' + (f'  ({detail})' if detail else ''), flush=True)
+        if self.human:
+            marker = 'PASS' if condition else 'FAIL'
+            detail = ', '.join(f'{key}={value}' for key, value in clean.items())
+            print(f'[{marker}] {name}' + (f'  ({detail})' if detail else ''), flush=True)
         return bool(condition)
 
     def document(self, **extra):
@@ -446,6 +454,8 @@ def capture_ast_report():
     report['command_reads_flag'] = "getattr(args, \"record_routing\", False)" in command_source
     report['command_reads_top_k'] = "getattr(args, \"routing_top_k\", None)" in command_source
     report['command_passes_sites'] = 'routing_sites=routing_sites' in command_source
+    report['command_passes_notes'] = 'routing_notes=routing_notes' in command_source
+    report['one_measurement_update'] = command_source.count('meta.update') == 0
     report['detach_in_finally'] = 'routing_tap.detach()' in (ast.get_source_segment(source, capture_one) or '')
     return report
 
@@ -473,21 +483,53 @@ def record_problems(fields):
 
 
 def zero_like_scan(value, path='record'):
-    """Every list of zeros anywhere in a record — the thing the contract forbids."""
+    """Every recorded WEIGHTS vector that is all zeros — what the contract forbids.
+
+    Only ``weights`` is scanned, and only where it sits: a layer index list such as
+    ``unread_layers: [0]`` is a list holding a zero and is not a fabricated probability,
+    so a blanket scan would flag the honest record and miss nothing real.
+    """
     hits = []
     if isinstance(value, dict):
         for key, item in value.items():
+            if key == 'weights' and isinstance(item, list) and item and all(
+                    isinstance(number, (int, float)) and float(number) == 0.0 for number in item):
+                hits.append(f'{path}.{key}')
+                continue
             hits.extend(zero_like_scan(item, f'{path}.{key}'))
     elif isinstance(value, list):
-        if value and all(isinstance(item, (int, float)) and float(item) == 0.0 for item in value):
-            hits.append(path)
         for index, item in enumerate(value):
             hits.extend(zero_like_scan(item, f'{path}[{index}]'))
     return hits
 
 
-def run(tmp, check):
-    """Every check, in the order the docstring promises."""
+def run(tmp, check, self_check=True):
+    """Every check, in the order the docstring promises.
+
+    ``self_check`` re-runs this file in a child interpreter to prove stdout is a JSON
+    document and nothing else. The child is told not to repeat that, or the row would
+    fork itself forever.
+    """
+    if self_check:
+        # The child is this same file with the row switched off, so its own document can
+        # be ok:true. A child that judged itself would report 'not ok' for having been
+        # asked, and the parent would read that as a broken stdout.
+        child = subprocess.run(
+            [sys.executable, str(REPO / 'scripts' / 'routing_capture_check.py'), '--no-self-check'],
+            capture_output=True, text=True, cwd=str(REPO))
+        try:
+            parsed = json.loads(child.stdout)
+            clean = isinstance(parsed, dict) and 'ok' in parsed and 'checks' in parsed
+        except json.JSONDecodeError:
+            parsed, clean = None, False
+        check.ok('stdout_is_one_json_document_and_nothing_else',
+                 child.returncode == 0 and clean and parsed.get('ok') is True,
+                 exit=child.returncode,
+                 parsed_ok=None if parsed is None else parsed.get('ok'),
+                 parsed_checks=None if parsed is None else len(parsed.get('checks') or ()),
+                 stdout_bytes=len(child.stdout),
+                 first_line=child.stdout.splitlines()[0][:60] if child.stdout else '')
+
     imported = import_is_torch_free()
     check.ok('import_jdewitt_routing_does_not_import_torch', imported['ok'], **imported)
 
@@ -631,15 +673,22 @@ def run(tmp, check):
         model.forward(soft_hidden)
     soft = tap.measurement()
     soft_row = next(row for row in soft['routing'] if row['layer'] == 0)
-    full_sum = soft['routing_detail']['per_layer']['0']['weight_sum']
+    soft_detail = soft['routing_detail']['per_layer']['0']
     check.ok('weights_are_not_renormalised_after_truncation',
              sum(soft_row['weights']) <= 1.0 + 1e-9
-             and sum(soft_row['weights']) < full_sum - 1e-6
-             and abs(sum(soft_row['weights'])
-                     - float(routing.softmax(gate.logits(soft_hidden)).mean(axis=0)
-                             [soft_row['experts']].sum())) < 1e-6,
-             recorded=round(sum(soft_row['weights']), 6), full_mean_sum=full_sum,
+             and abs(soft_detail['recorded_sum'] - sum(soft_row['weights'])) < 1e-9
+             and abs(soft_detail['distribution_sum'] - 1.0) < 1e-6,
+             recorded=round(sum(soft_row['weights']), 6),
+             recorded_sum=soft_detail['recorded_sum'],
+             distribution_sum=soft_detail['distribution_sum'],
              experts=soft_row['experts'])
+    check.ok('the_residue_is_what_the_cut_removed_not_the_distribution_sum',
+             soft_detail['truncated_mass'] > 0.2
+             and abs(soft_detail['truncated_mass']
+                     - (soft_detail['distribution_sum'] - soft_detail['recorded_sum'])) < 1e-9,
+             truncated_mass=soft_detail['truncated_mass'],
+             distribution_sum=soft_detail['distribution_sum'],
+             recorded_sum=soft_detail['recorded_sum'])
     check.ok('detail_names_the_derivation_and_the_span',
              'module-output-logits' == fields['routing_detail']['per_layer']['0']['derivation']
              and fields['routing_detail']['positions'] == 6
@@ -677,6 +726,64 @@ def run(tmp, check):
     check.ok('single_position_read_is_that_position',
              single['experts'] == [int(index) for index in order],
              experts=single['experts'], expected=[int(index) for index in order])
+
+    # --- R2: a wide uniform gate must not accuse itself of renormalising -----
+    wide = toy_model(experts=1024)
+    wide_sites, _notes = routing.discover_sites(wide.blocks, width=HIDDEN,
+                                                config=config_for(1024))
+    uniform = np.zeros((2, HIDDEN)) + 0.0
+    wide_rows = routing.RoutingCapture(wide_sites, position=0, span_end=2)
+    wide_gate = wide.blocks[0].gate
+    wide_gate.weight = np.zeros((1024, HIDDEN), dtype=np.float32)  # every logit equal
+    with wide_rows:
+        wide.forward(uniform)
+    wide_fields = wide_rows.measurement()
+    wide_row = next(row for row in wide_fields['routing'] if row['layer'] == 0)
+    wide_detail = wide_fields['routing_detail']['per_layer']['0']
+    check.ok('a_wide_uniform_gate_sums_at_most_one_and_validates',
+             len(wide_row['weights']) == 1024
+             and sum(wide_row['weights']) <= 1.0 + 1e-12
+             and not record_problems(wide_fields),
+             experts=len(wide_row['weights']),
+             recorded_sum=round(sum(wide_row['weights']), 6),
+             problems=[problem['code'] for problem in record_problems(wide_fields)][:3],
+             truncated_mass=wide_detail['truncated_mass'])
+
+    # --- R3: a count equal to the residual width is SAID, not dropped -------
+    width_is_count = toy_model(experts=HIDDEN, transposed_layer=None)
+    width_sites, width_notes = routing.discover_sites(width_is_count.blocks, width=HIDDEN)
+    check.ok('a_count_equal_to_the_width_is_a_note_not_a_silent_drop',
+             width_sites == []
+             and [note['code'] for note in width_notes]
+             == [routing.NOTE_COUNT_IS_WIDTH] * 2
+             and [note['layer'] for note in width_notes] == [0, 1]
+             and all(note['hidden'] == HIDDEN for note in width_notes),
+             notes=[note['code'] for note in width_notes],
+             layers=[note['layer'] for note in width_notes])
+    unread_record = routing.RoutingCapture([], position=0, span_end=2,
+                                           notes=width_notes).measurement()
+    check.ok('an_unreadable_block_is_not_reported_as_nothing_routing',
+             unread_record['routing_measured'] is False
+             and unread_record['routing'] == []
+             and unread_record['routing_note']['code'] == routing.NOTE_COUNT_IS_WIDTH
+             and unread_record['routing_note']['code'] != routing.NOTE_ABSENT
+             and unread_record['routing_detail']['unread_layers'] == [0, 1],
+             note=unread_record['routing_note']['code'],
+             unread_layers=unread_record['routing_detail']['unread_layers'])
+    partially = toy_model(ambiguous_layer=1)
+    partial_sites, partial_notes = routing.discover_sites(partially.blocks, width=HIDDEN,
+                                                          config=config_for(TOP_K))
+    with routing.RoutingCapture(partial_sites, position=0, span_end=2,
+                               notes=partial_notes) as tap:
+        partially.blocks[0].gate.fire(planted_hidden(partially.blocks[0].gate, (0,), positions=2))
+    partial_fields = tap.measurement()
+    check.ok('a_dropped_layer_rides_along_as_an_unread_layer',
+             partial_fields['routing_measured'] is True
+             and partial_fields['routing_note']['code'] == routing.NOTE_PARTIAL
+             and partial_fields['routing_note']['unread_layers'] == [1]
+             and partial_fields['routing_detail']['discovery_notes'],
+             note=partial_fields['routing_note']['code'],
+             unread=partial_fields['routing_note']['unread_layers'])
 
     # --- the two weaker reads ----------------------------------------------
     model = toy_model(emit='weights')
@@ -797,6 +904,7 @@ def run(tmp, check):
              ast_report.get('command_reads_flag') is True
              and ast_report.get('command_reads_top_k') is True
              and ast_report.get('command_passes_sites') is True
+             and ast_report.get('command_passes_notes') is True
              and ast_report.get('detach_in_finally') is True,
              reads_flag=ast_report.get('command_reads_flag'),
              detaches=ast_report.get('detach_in_finally'))
@@ -881,15 +989,25 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--json', type=Path, default=None, help='also write the JSON document here')
+    parser.add_argument('--no-self-check', dest='self_check', action='store_false',
+                        help='skip the sub-invocation that proves stdout is one JSON document '
+                             '(the child is given this flag; it exists so the check cannot fork '
+                             'itself forever)')
+    parser.add_argument('--human', action='store_true',
+                        help='print one readable line per check as it runs, INSTEAD of keeping '
+                             'stdout a single JSON document (the default)')
     args = parser.parse_args(argv)
-    check = Check()
+    check = Check(human=args.human)
     with tempfile.TemporaryDirectory() as directory:
-        run(Path(directory), check)
+        run(Path(directory), check, self_check=args.self_check)
     document = check.document(torch_checked=False,
                               torch_note='the .pt byte comparison needs torch and a checkpoint; '
                                          'no torch is installed here, so it is not claimed')
     text = json.dumps(document, indent=1, sort_keys=False)
-    print(text)
+    if not args.human:
+        # stdout IS the document. --human is the readable mode and prints the lines
+        # instead; --json still writes the document either way.
+        print(text)
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(text + '\n', encoding='utf-8')

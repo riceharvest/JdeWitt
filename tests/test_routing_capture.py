@@ -197,8 +197,42 @@ def test_weights_are_not_renormalised_after_truncation():
     fields = measure(model, sites, hidden, span_end=6)
     row = fields['routing'][0]
     detail = fields['routing_detail']['per_layer']['0']
-    assert sum(row['weights']) < detail['weight_sum'] - 1e-6
     assert sum(row['weights']) <= 1.0 + 1e-9
+    assert abs(detail['recorded_sum'] - sum(row['weights'])) < 1e-9
+    assert abs(detail['distribution_sum'] - 1.0) < 1e-6
+
+
+def test_the_residue_is_what_the_cut_removed_not_the_distribution_sum():
+    """R4: `weight_sum` used to report 1.0 and be read as the truncated mass."""
+    model, sites, _notes = sites_for()
+    hidden = np.random.default_rng(4).standard_normal((6, HIDDEN))
+    detail = measure(model, sites, hidden, span_end=6)['routing_detail']['per_layer']['0']
+    assert detail['truncated_mass'] > 0.2
+    assert abs(detail['truncated_mass']
+               - (detail['distribution_sum'] - detail['recorded_sum'])) < 1e-9
+    assert detail['distribution_sum'] > detail['truncated_mass']
+
+
+def test_a_recorded_weight_is_floored_so_a_wide_gate_cannot_sum_past_one():
+    """R2: 1024 uniform experts, top_k = 1024, used to sum to 1.000448 and fail its own
+    validator with ROUTING_WEIGHT_SUM."""
+    assert routing.recorded_weight(1 / 1024) == 0.000976
+    assert routing.recorded_weight(1.0) == 1.0
+    assert 1024 * routing.recorded_weight(1 / 1024) <= 1.0
+    model = toy_model(experts=1024)
+    sites, _notes = routing.discover_sites(model.blocks, width=HIDDEN, config=config_for(1024))
+    model.blocks[0].gate.weight = np.zeros((1024, HIDDEN), dtype=np.float32)
+    fields = measure(model, sites, np.zeros((2, HIDDEN)), span_end=2)
+    row = next(entry for entry in fields['routing'] if entry['layer'] == 0)
+    assert len(row['weights']) == 1024
+    assert sum(row['weights']) <= 1.0 + 1e-12
+    assert routing.validate_fields(fields) == []
+
+
+def test_the_validator_still_catches_a_record_that_was_renormalised():
+    fields = {'routing': [{'layer': 0, 'experts': [0, 1], 'weights': [0.8, 0.4]}],
+              'routing_measured': True, 'routing_source': 'logits', 'routing_note': None}
+    assert 'ROUTING_WEIGHT_SUM' in [problem['code'] for problem in routing.validate_fields(fields)]
 
 
 def test_the_read_averages_the_span_and_a_single_position_reads_one_row():
@@ -273,6 +307,46 @@ def test_partial_coverage_names_the_layer_it_could_not_read():
     assert set(fields['routing_detail']['skipped']) == {str(sites[1].layer)}
 
 
+def test_a_count_equal_to_the_width_is_a_note_not_a_silent_drop():
+    """R3: experts == width used to vanish from sites AND notes, and the record then
+    claimed "the tree states no expert group" over a block that states one."""
+    model = toy_model(experts=HIDDEN, transposed_layer=None)
+    sites, notes = routing.discover_sites(model.blocks, width=HIDDEN)
+    assert sites == []
+    assert [note['code'] for note in notes] == [routing.NOTE_COUNT_IS_WIDTH] * 2
+    assert [note['layer'] for note in notes] == [0, 1]
+    assert all(note['hidden'] == HIDDEN for note in notes)
+    record = routing.RoutingCapture([], position=0, span_end=2, notes=notes).measurement()
+    assert record['routing_measured'] is False
+    assert record['routing'] == []
+    assert record['routing_note']['code'] == routing.NOTE_COUNT_IS_WIDTH
+    assert record['routing_note']['code'] != routing.NOTE_ABSENT
+    assert record['routing_detail']['unread_layers'] == [0, 1]
+    assert routing.validate_fields(record) == []
+
+
+def test_a_blocked_layer_rides_into_a_measured_row_as_unread():
+    model = toy_model(ambiguous_layer=1)
+    sites, notes = routing.discover_sites(model.blocks, width=HIDDEN, config=config_for(TOP_K))
+    assert [site.layer for site in sites] == [0]
+    with routing.RoutingCapture(sites, position=0, span_end=2, notes=notes) as tap:
+        model.blocks[0].gate.fire(planted_hidden(model.blocks[0].gate, (0,), positions=2))
+    fields = tap.measurement()
+    assert fields['routing_measured'] is True
+    assert fields['routing_note']['code'] == routing.NOTE_PARTIAL
+    assert fields['routing_note']['unread_layers'] == [1]
+    assert fields['routing_detail']['discovery_notes']
+
+
+def test_a_genuinely_dense_model_still_says_absent():
+    """The new code must not swallow the honest absent case."""
+    model = toy_model(experts=0, layers=2)
+    sites, notes = routing.discover_sites(model.blocks, width=HIDDEN)
+    assert sites == [] and notes == []
+    record = routing.RoutingCapture([], position=0, span_end=None, notes=notes).measurement()
+    assert record['routing_note']['code'] == routing.NOTE_ABSENT
+
+
 def test_a_dense_capture_is_unmeasured_never_zero():
     fields = routing.RoutingCapture([], position=0, span_end=None).measurement()
     assert fields['routing'] == []
@@ -339,6 +413,28 @@ def test_validate_fields_catches_an_unknown_source_and_a_negative_weight():
               'routing_measured': True, 'routing_source': 'expert-opinion', 'routing_note': None}
     codes = [problem['code'] for problem in routing.validate_fields(fields)]
     assert 'ROUTING_SOURCE_UNKNOWN' in codes and 'ROUTING_WEIGHT_NEGATIVE' in codes
+
+
+# ------------------------------------------------------ the harness shape (R1)
+def test_the_check_prints_one_json_document_and_nothing_else():
+    """R1: prose before the document made `json.load(stdout)` fail for every harness."""
+    script = REPO / 'scripts' / 'routing_capture_check.py'
+    done = subprocess.run([sys.executable, str(script), '--no-self-check'],
+                          capture_output=True, text=True, cwd=str(REPO))
+    assert done.returncode == 0, done.stderr[-800:]
+    document = json.loads(done.stdout)
+    assert document['ok'] is True
+    assert document['checks'] and document['failures'] == []
+    assert done.stdout.lstrip().startswith('{')
+
+
+def test_the_check_keeps_its_readable_mode_opt_in():
+    script = REPO / 'scripts' / 'routing_capture_check.py'
+    done = subprocess.run([sys.executable, str(script), '--no-self-check', '--human'],
+                          capture_output=True, text=True, cwd=str(REPO))
+    assert done.returncode == 0
+    lines = [line for line in done.stdout.splitlines() if line.strip()]
+    assert lines and all(line.startswith('[PASS]') for line in lines), lines[:2]
 
 
 # ------------------------------------------------------- the code catalogue (R3)
