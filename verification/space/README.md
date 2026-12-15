@@ -14,6 +14,14 @@ A refusal exits 1 and prints the standard CLI envelope
 (`{"error":{"code","type","message","command"}}`) — one JSON, like every other
 typed refusal in this repo.
 
+There is a second exit-1 shape, and it exists because the geometry is worth keeping: when the
+artifact *resolves* but the entry's bundle cannot be applied in this interpreter, the full report
+prints on stdout with `"ok": false` and an in-band `"refusal": {"code": "BUNDLE_REFUSED", ...}`
+(`requires: "fit"` when the payload is a torch document and this interpreter has no usable torch;
+`blocker.state: "container"` when the bundle is not a plan bundle). Same as `publish`, which prints
+its body and exits 1 on a failed readback. So a caller gates on the exit code, and a caller that
+needs the resolved names and layers still gets them on the failure path.
+
 The MiniCPM artifact is 672 MB and is not committed (`*.gguf` is ignored and the
 clone outside `verification/vocab-remap/vocab/` carries no model). To rerun that
 row, put the file at the path above (a symlink to a local copy is enough) or

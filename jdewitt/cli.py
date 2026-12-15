@@ -2485,6 +2485,7 @@ def main():
         elif args.command=='bank-check':
             from .bank import bank_check
             result=bank_check(args.bank,args.gguf)
+            exit_code=0 if result['ok'] else 1
         elif args.command=='bank-apply':
             from .bank_apply import bank_apply
             result=bank_apply(args.bank,args.entry,args.gguf,args.out,

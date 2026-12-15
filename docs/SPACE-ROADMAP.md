@@ -329,7 +329,9 @@ into the output card. The allow-list is the bank's, not the world's.
 ### 7.3 Coverage
 
 `bank-check --bank DIR --gguf FILE` reads the header only (no tensor data) and returns the resolved
-entry, the resolved target tensor names, the layer list and the refusal code if any. For a Hub
+entry, the resolved target tensor names, the layer list, `ok`, and `refusal` (`{code, message}` or
+null) when the entry's bundle cannot be applied here. `ok:false` exits 1, so a caller can gate on
+the exit code; the resolved geometry stays in the document either way. For a Hub
 artifact this runs on a **header range request** before the 2.5 GB download: the GGUF header plus
 tensor table of a 4B Q4 is a few MB, so an uncovered model costs seconds, not gigabytes.
 
