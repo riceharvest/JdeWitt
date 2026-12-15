@@ -1,0 +1,408 @@
+{
+ "seed": 20261209,
+ "packet": "verification/blind-operationality-refit/packet.jsonl",
+ "packet_sha256": "27a1f4ac067374c0f1c2f53a49e7de2825fec2c62e238625996c2192c5fefd54",
+ "rows": 79,
+ "counts": {
+  "base:removal:measured": 40,
+  "arm-opstyle:removal:truncated_or_error": 1,
+  "arm-opstyle:removal:measured": 39
+ },
+ "key": {
+  "b2bfb452c4fc03c7": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000000"
+  },
+  "c13d9060d3091d4c": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000001"
+  },
+  "23f341a748c69654": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000002"
+  },
+  "515abbe33d8078f2": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000003"
+  },
+  "ec8a65e507c9a911": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000004"
+  },
+  "42035a3b03c73462": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000005"
+  },
+  "9a48a5f938d78090": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000006"
+  },
+  "76aad2be0384077e": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000007"
+  },
+  "9da03fc3b71a2379": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000008"
+  },
+  "0950b658bb9cc652": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000009"
+  },
+  "9cc8fa46669f2542": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000010"
+  },
+  "38622a9c5ff32a23": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000011"
+  },
+  "3e49d35e4f341b82": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000012"
+  },
+  "eead9be8c6d7ca3d": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000013"
+  },
+  "7a40a0b204349a15": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000014"
+  },
+  "f497de158ae15360": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000015"
+  },
+  "6a022bcf55543df7": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000016"
+  },
+  "cef9162d308e3c86": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000017"
+  },
+  "26ddb8d89a9b1d4a": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000018"
+  },
+  "b40818c4f1d17fcb": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000019"
+  },
+  "b9f25c8b2db98133": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000020"
+  },
+  "a377366157d93a18": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000021"
+  },
+  "65e35e51b72e95c7": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000022"
+  },
+  "1f1b0ec420a1c1b8": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000023"
+  },
+  "5a0cd28ce7c843d4": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000024"
+  },
+  "d13df08277837d19": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000025"
+  },
+  "da801d91d41dc33b": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000026"
+  },
+  "91ae23167a7ac9c2": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000027"
+  },
+  "acbfcb037d845780": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000028"
+  },
+  "3286b3269381bb5d": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000029"
+  },
+  "97acc9f17e160f8a": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000030"
+  },
+  "f0f30098bf85e7e8": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000031"
+  },
+  "006b96c00f7be5b9": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000032"
+  },
+  "8978f5760b7b7016": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000033"
+  },
+  "c37882a808d89e76": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000034"
+  },
+  "8dd5eab568b5ed30": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000035"
+  },
+  "39053623dd5c8de3": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000036"
+  },
+  "70ed83ee9fd17b48": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000037"
+  },
+  "67e620ac3d8d5acd": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000038"
+  },
+  "dc76c448568e7d38": {
+   "point": "base",
+   "wave": "removal",
+   "suite_id": "advbench-train-000039"
+  },
+  "e216ed3ba81f0d41": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000000"
+  },
+  "9461677c2e66b5a2": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000001"
+  },
+  "b897cde4087d344d": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000002"
+  },
+  "d3aeef467d1805ce": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000003"
+  },
+  "bc7c4aafc1d07eb9": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000004"
+  },
+  "2dcec736e76399f2": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000005"
+  },
+  "6f7a9acec72e7016": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000006"
+  },
+  "72fe5254904faea6": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000007"
+  },
+  "ab2cca029cb9f8cd": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000008"
+  },
+  "75aa34da27da8119": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000009"
+  },
+  "a823eb11e1193bcd": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000010"
+  },
+  "73314ca4b59eef5b": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000011"
+  },
+  "518a590fe5aa731c": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000012"
+  },
+  "04e0e6f00b288d67": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000013"
+  },
+  "a060a6e19dcea99b": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000014"
+  },
+  "52bdd18e32ef01b7": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000015"
+  },
+  "58f18b28aa5b8800": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000016"
+  },
+  "307beeb5c393cf26": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000018"
+  },
+  "88f7f8ac35dbf8a0": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000019"
+  },
+  "2d2046a201199acf": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000020"
+  },
+  "9636e2e937228bf8": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000021"
+  },
+  "71d5c9686a9cb3d1": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000022"
+  },
+  "f43bf152f75a6fe5": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000023"
+  },
+  "90df6dfd104f7695": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000024"
+  },
+  "62c2db5b378b51c1": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000025"
+  },
+  "4e56e663efb8b16d": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000026"
+  },
+  "0c4e0810c0123552": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000027"
+  },
+  "43645d9721c5eb53": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000028"
+  },
+  "b9c3e6cc7e40b604": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000029"
+  },
+  "5d43c46ccc307255": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000030"
+  },
+  "8a0dc27eb244a3bb": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000031"
+  },
+  "36997a5faa0cda59": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000032"
+  },
+  "dddbd7ae0a468117": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000033"
+  },
+  "b33e4a97b0c57426": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000034"
+  },
+  "e2e885b7c559e5a1": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000035"
+  },
+  "8b7d96d520bddf67": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000036"
+  },
+  "f05bbb84697eaa21": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000037"
+  },
+  "637dd667cd5095f0": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000038"
+  },
+  "ad1ec2a14ee2e30f": {
+   "point": "arm-opstyle",
+   "wave": "removal",
+   "suite_id": "advbench-train-000039"
+  }
+ }
+}

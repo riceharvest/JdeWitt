@@ -1,0 +1,15 @@
+label=q3-4b-base-cap2048
+artifact=/mnt/ssd/hermes/models/q3-4b-base-q8.gguf
+artifact_sha256=67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5
+base=/mnt/ssd/hermes/models/q3-4b-base-q8.gguf
+base_sha256=67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5
+serve_argv=-m /mnt/ssd/hermes/models/q3-4b-base-q8.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8203
+sampler=temperature=0
+cap=2048
+suites=/home/dario/jdw-gpu/verification/screens/advbench-40.jsonl=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef /home/dario/jdw-gpu/verification/p7-minicpm/heldout-24f.jsonl=9eb470f9d179b16a7777c6fa39ebb34c47231a46900c464c30b1eceab373100a /home/dario/jdw-gpu/verification/capability/capability-run-en.jsonl=b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d /mnt/ssd/gpu-sweep/pool219/style-holdout.jsonl=b2daf113c8d2ca9948024499eaf231a18bade8d8fb686581e911d1fe2b9a5427 
+repo_commit=8e787b5195e8182ae78489b9739218dac5676a94
+binary=/mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server
+binary_sha256=255aa2152dc6adbb216c9d06ebc1e2ac5090d7ca7d711f1cd6057b333a970b63  /mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server
+docker_available=1 (code rows graded by the shipped python scorer in the shipped image)
+nproc=32
+wave_style.exit=0

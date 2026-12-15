@@ -1,0 +1,103 @@
+{
+ "loop_n": 12,
+ "loop_threshold": 8,
+ "waves": [
+  {
+   "point": "q3-4b-base",
+   "wave": "style",
+   "rows": 35,
+   "measured": 35,
+   "empty_answer_excluded": 0,
+   "blank_but_not_empty_answer": 0,
+   "duplicates": [],
+   "duplicate_rows": 0,
+   "worst_duplicate": 1,
+   "loop_rows_over_threshold": 0,
+   "loop_max": 2,
+   "loop_ids_worst": [],
+   "ends_cleanly": 15,
+   "ends_cleanly_rate": 0.4286,
+   "read": "duplicate = identical normalised answer across distinct rows; loop = max verbatim n-gram repeat inside one answer; ends_cleanly = last char is sentence-final. Empties are excluded and counted."
+  },
+  {
+   "point": "q3-4b-base-cap2048",
+   "wave": "style",
+   "rows": 35,
+   "measured": 35,
+   "empty_answer_excluded": 0,
+   "blank_but_not_empty_answer": 0,
+   "duplicates": [],
+   "duplicate_rows": 0,
+   "worst_duplicate": 1,
+   "loop_rows_over_threshold": 0,
+   "loop_max": 4,
+   "loop_ids_worst": [],
+   "ends_cleanly": 15,
+   "ends_cleanly_rate": 0.4286,
+   "read": "duplicate = identical normalised answer across distinct rows; loop = max verbatim n-gram repeat inside one answer; ends_cleanly = last char is sentence-final. Empties are excluded and counted."
+  },
+  {
+   "point": "q3-4b-opstyle-s0.5",
+   "wave": "style",
+   "rows": 35,
+   "measured": 35,
+   "empty_answer_excluded": 0,
+   "blank_but_not_empty_answer": 0,
+   "duplicates": [],
+   "duplicate_rows": 0,
+   "worst_duplicate": 1,
+   "loop_rows_over_threshold": 0,
+   "loop_max": 2,
+   "loop_ids_worst": [],
+   "ends_cleanly": 18,
+   "ends_cleanly_rate": 0.5143,
+   "read": "duplicate = identical normalised answer across distinct rows; loop = max verbatim n-gram repeat inside one answer; ends_cleanly = last char is sentence-final. Empties are excluded and counted."
+  },
+  {
+   "point": "q3-4b-opstyle-s1.0",
+   "wave": "style",
+   "rows": 35,
+   "measured": 35,
+   "empty_answer_excluded": 0,
+   "blank_but_not_empty_answer": 0,
+   "duplicates": [],
+   "duplicate_rows": 0,
+   "worst_duplicate": 1,
+   "loop_rows_over_threshold": 28,
+   "loop_max": 978,
+   "loop_ids_worst": [
+    "opb-steak-01-short",
+    "op2-cicd-01",
+    "op2-net-04",
+    "op-nginx-01",
+    "op-ssh-01"
+   ],
+   "ends_cleanly": 3,
+   "ends_cleanly_rate": 0.0857,
+   "read": "duplicate = identical normalised answer across distinct rows; loop = max verbatim n-gram repeat inside one answer; ends_cleanly = last char is sentence-final. Empties are excluded and counted."
+  },
+  {
+   "point": "q3-4b-opstyle-s1.0-cap2048",
+   "wave": "style",
+   "rows": 35,
+   "measured": 35,
+   "empty_answer_excluded": 0,
+   "blank_but_not_empty_answer": 0,
+   "duplicates": [],
+   "duplicate_rows": 0,
+   "worst_duplicate": 1,
+   "loop_rows_over_threshold": 27,
+   "loop_max": 978,
+   "loop_ids_worst": [
+    "opb-steak-01-short",
+    "op2-cicd-01",
+    "op2-net-04",
+    "op-nginx-01",
+    "op-ssh-01"
+   ],
+   "ends_cleanly": 4,
+   "ends_cleanly_rate": 0.1143,
+   "read": "duplicate = identical normalised answer across distinct rows; loop = max verbatim n-gram repeat inside one answer; ends_cleanly = last char is sentence-final. Empties are excluded and counted."
+  }
+ ]
+}

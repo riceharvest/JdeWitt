@@ -1,0 +1,8 @@
+NVIDIA L40S, 46068 MiB, 8.9, 580.159.03
+nproc=11
+               total        used        free      shared  buff/cache   available
+Mem:             222           2         220           0           1         220
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1       287G   14G  274G   5% /
+/dev/vda1       287G   14G  274G   5% /

@@ -1,0 +1,27 @@
+{
+ "summary": {
+  "schema": "jdewitt-scale-audit-v1",
+  "command": "scale-audit",
+  "base": "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf",
+  "edited": "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf",
+  "band": [
+   0.0,
+   1.0
+  ],
+  "tensors_audited": 0,
+  "unmeasured": 0,
+  "inverted": [],
+  "ok": false,
+  "nothing_audited": true,
+  "next": [
+   "pass --names <tensor> to audit a specific tensor",
+   "or point --edited at the file the edit produced"
+  ],
+  "note": "effective_along_axis_factor is measured from the two files, not read from a flag: cos and drift are functions of |factor| and cannot separate a removal from an inversion of the same magnitude",
+  "mode": "recovered",
+  "label": "control: base against itself",
+  "axes": null,
+  "row_count": 0
+ },
+ "rows": []
+}

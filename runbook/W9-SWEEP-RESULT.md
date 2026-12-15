@@ -1,3 +1,14 @@
+> **CORRECTION (found by rescue-27b, verified here at `jdewitt/ggufio.py:396-397`).**
+> `axis_delta` writes `-scale * (a.T @ (a @ W))`, so the matrix is `W - scale*P_a(W)` and
+> the factor left along the axis is **1 - scale**, not `scale`. The ladder in this file is
+> therefore **not a strength ladder**: s1.0 is full removal (factor 0), s1.5 (the committed
+> arm) is a **half inversion** (-0.5), s2.0 is a **full inversion** (-1.0) and s3.0 a double
+> inversion (-2.0). The correct way to ask for MORE removal is a scale BELOW 1 (0.5 leaves
+> half the axis, 0.3 leaves 0.7), which this sweep never ran. Everything measured stands;
+> what changes is the reading: the disclaimer loop and the truncation appear once the axis
+> is inverted, so "strength is not the lever" was only tested at factor 0 and at negative
+> factors. The 0 < scale < 1 region is UNMEASURED.
+
 # W9 — the 4B refit strength sweep, on a local GPU, at zero USD
 
 Question it answers: **on one recipe, is there a point with meaningfully more delivery than the
