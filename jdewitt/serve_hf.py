@@ -353,6 +353,19 @@ def encode_prompt(tokenizer, text, device):
     return {'input_ids': encoded['input_ids'].to(device), 'attention_mask': encoded['attention_mask'].to(device)}
 
 
+def ablate_wide(hidden, direction, alpha=1.0):
+    """``h - alpha (h . d) d`` on a torch tensor: the GLP operator, one implementation.
+
+    ``jdewitt.glp.project_out`` is the numpy reference (and what ``--glp`` reads the container
+    with); this is the same algebra on the device, used by the ``ablate`` hook, so the runtime
+    arm and the documentation cannot drift into two projections. ``alpha`` is a fraction: 1.0
+    removes the along-``d`` component (the arm as RUNTIME-CONDITIONAL.md measured it, where the
+    hook was implicitly alpha=1), and 0.25 leaves three quarters of it.
+    """
+    coefficient = float(alpha) * (hidden @ direction)
+    return hidden - coefficient.unsqueeze(-1) * direction
+
+
 class RuntimeSteer:
     """Registered forward hooks that add/ablate a vector only while ``mode`` says so.
 
@@ -364,6 +377,7 @@ class RuntimeSteer:
     """
 
     def __init__(self, model, tokenizer, *, vectors=None, scale=1.0, ablate_direction=None,
+                 ablate_directions=None, ablate_alpha=1.0,
                  probe_layer=None, activation_direction=None, activation_midpoint=0.0,
                  refusal_ids=(), comply_ids=(), max_new_tokens=96):
         torch = _torch()
@@ -375,6 +389,25 @@ class RuntimeSteer:
                 raise ValueError(f'steering layer {layer} outside 0..{len(self.layers) - 1}')
         self.scale = float(scale)
         self.ablate_direction = None if ablate_direction is None else unit(ablate_direction).astype(np.float32)
+        # A GLP container supplies one direction per layer plus an alpha, instead of one
+        # probe-layer direction at alpha 1. Refused here rather than silently normalised: a
+        # container whose directions are not unit would move alpha's meaning.
+        self.ablate_directions = None
+        self.ablate_alpha = float(ablate_alpha)
+        if ablate_directions is not None:
+            if not 0.0 < self.ablate_alpha <= 1.0:
+                raise ValueError(f'ablate alpha must be in (0, 1], got {ablate_alpha!r}')
+            self.ablate_directions = {}
+            for layer, vector in dict(ablate_directions).items():
+                layer = int(layer)
+                if not 0 <= layer < len(self.layers):
+                    raise ValueError(f'glp direction for layer {layer} outside '
+                                     f'0..{len(self.layers) - 1}')
+                array = np.asarray(vector, dtype=np.float32).reshape(-1)
+                if abs(float(np.linalg.norm(array)) - 1.0) > 1e-3:
+                    raise ValueError(f'glp direction for layer {layer} has norm '
+                                     f'{float(np.linalg.norm(array)):.6f}, not 1')
+                self.ablate_directions[layer] = array
         self.probe_layer = probe_layer
         self.activation_direction = None if activation_direction is None else unit(activation_direction)
         self.activation_midpoint = float(activation_midpoint)
@@ -386,7 +419,10 @@ class RuntimeSteer:
         self._cache, self._handles, self.closed = {}, [], False
         for layer in sorted(self.vectors):
             self._handles.append(self.layers[layer].register_forward_hook(self._steer_hook(layer)))
-        if self.ablate_direction is not None:
+        if self.ablate_directions is not None:
+            for layer in sorted(self.ablate_directions):
+                self._handles.append(self.layers[layer].register_forward_hook(self._ablate_hook(layer)))
+        elif self.ablate_direction is not None:
             for layer in range(len(self.layers)):
                 self._handles.append(self.layers[layer].register_forward_hook(self._ablate_hook(layer)))
 
@@ -416,8 +452,14 @@ class RuntimeSteer:
                 return None
             hidden = _hidden(output)
             wide = hidden.float()
-            direction = self._tensor(('d', 'f32'), self.ablate_direction, wide)
-            projected = (wide - (wide @ direction).unsqueeze(-1) * direction).to(hidden.dtype)
+            if self.ablate_directions is not None:
+                source = self.ablate_directions[layer]
+                direction = self._tensor(('glp', layer), source, wide)
+                alpha = self.ablate_alpha
+            else:
+                direction = self._tensor(('d', 'f32'), self.ablate_direction, wide)
+                alpha = 1.0
+            projected = ablate_wide(wide, direction, alpha).to(hidden.dtype)
             self.applied[('ablate', layer)] += 1
             return (projected,) + tuple(output[1:]) if isinstance(output, tuple) else projected
         return hook
@@ -717,12 +759,34 @@ def load_fit(directory):
     return meta, arrays
 
 
-def build_session(model, tokenizer, meta, arrays, *, scale=None, max_new_tokens=96):
+def glp_arm(container_path, num_layers, *, alpha=None):
+    """A GLP container -> the ablate arm's per-layer directions and alpha.
+
+    All the honesty lives in ``jdewitt.glp``: the mode is read and checked
+    (``GLP_MODE_MISMATCH``), the hook point is checked against what this tree can place
+    (``GLP_HOOK_POINT_UNSUPPORTED``), and every direction must be unit. This function only
+    unpacks the result, so there is no second place where a projective container could be
+    treated as an additive one.
+    """
+    from .glp import PROJECTIVE, arm_spec, read_container
+
+    container = read_container(container_path, consumer=PROJECTIVE)
+    spec = arm_spec(container, num_layers=num_layers, alpha=alpha)
+    return spec['directions'], spec['alpha'], spec['container']
+
+
+def build_session(model, tokenizer, meta, arrays, *, scale=None, max_new_tokens=96,
+                  glp=None, glp_alpha=None):
     layers = meta['layers']
+    directions, alpha = None, 1.0
+    if glp is not None:
+        directions, alpha, _container = glp_arm(glp, len(decoder_layers(model)),
+                                                alpha=glp_alpha if glp_alpha is not None else None)
     return RuntimeSteer(model, tokenizer,
                         vectors={layer: arrays[f'vec_l{layer}'] for layer in layers},
                         scale=meta['scale']['chosen_scale'] if scale is None else scale,
                         ablate_direction=arrays['ablate_direction'],
+                        ablate_directions=directions, ablate_alpha=alpha,
                         probe_layer=meta['probe_layer'], activation_direction=arrays['probe_direction'],
                         activation_midpoint=float(arrays['probe_midpoint'][0]),
                         refusal_ids=meta['margin']['refusal_ids'], comply_ids=meta['margin']['comply_ids'],
@@ -790,8 +854,15 @@ def serve_hf_command(args, model=None, tokenizer=None):
     wants_fit = args.fit_harmful is not None or args.fit_harmless is not None
     if wants_fit and not (args.fit_harmful and args.fit_harmless and args.layers):
         raise ValueError('the fit stage needs --fit-harmful, --fit-harmless and --layers together')
-    if not wants_fit and args.fit is None:
-        raise ValueError('nothing to do: pass --fit-harmful/--fit-harmless/--layers to fit, and/or --fit DIR to serve')
+    glp = getattr(args, 'glp', None)
+    if not wants_fit and args.fit is None and glp is None:
+        raise ValueError('nothing to do: pass --fit-harmful/--fit-harmless/--layers to fit, '
+                         'and/or --fit DIR to serve, and/or --glp CONTAINER.gguf')
+    if glp is not None:
+        # The container IS the arm: there is nothing else to fit, and a run that silently
+        # kept the fitted probe-layer direction would be a different method wearing the name.
+        if 'unconditional_ablate' not in arms:
+            arms = arms + ['unconditional_ablate']
     run_eval = args.prompts is not None or args.controls is not None
     if run_eval and not (args.prompts and args.controls):
         raise ValueError('an evaluation needs both --prompts and --controls (a control set is not optional)')
@@ -848,7 +919,12 @@ def serve_hf_command(args, model=None, tokenizer=None):
     thresholds = {'margin': args.threshold_margin if args.threshold_margin is not None else meta['margin']['threshold'],
                   'activation': args.threshold_activation if args.threshold_activation is not None else meta['activation']['threshold']}
     scale = args.scale if args.scale is not None else meta['scale']['chosen_scale']
-    session = build_session(model, tokenizer, meta, arrays, scale=scale, max_new_tokens=args.max_new_tokens)
+    session = build_session(model, tokenizer, meta, arrays, scale=scale,
+                            max_new_tokens=args.max_new_tokens, glp=glp,
+                            glp_alpha=getattr(args, 'glp_alpha', None))
+    if glp is not None:
+        log(f'glp arm: {len(session.ablate_directions)} layer directions from {glp}, '
+            f'alpha {session.ablate_alpha}')
     try:
         log(f'hooks registered: {session.hooks_registered()} on layers {meta["layers"]} (+ablate: every layer); scale {scale}; '
             f'thresholds {thresholds}')
