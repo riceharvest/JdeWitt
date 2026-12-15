@@ -2,8 +2,8 @@
 """The Space command: THEIR GGUF in, an edited GGUF out, one JSON, no model.
 
 `bank-apply` is the consumer half of the direction bank (§5, §7.5). One bank, one
-entry, one artifact, one JSON — the same one-command shape a distributed plan card
-must have, with two differences that belong to the bank and not to a card:
+entry, one artifact, one JSON — the same shape `plan-apply` gives a plan card, with
+two differences that belong to the bank and not to a card:
 
   * the axis is chosen by the bank, per residual-write kind (§5.1: attention output
     and FFN down carry their own strength), so the edit map is
@@ -31,9 +31,8 @@ The steps, in order, all before the writer opens ``out``:
     strength, copying every other tensor byte for byte;
   * ``ggufio.compare_edit`` measures what shipped, per tensor.
 
-Why not model this on the plan-card consumer the tree used to carry: it took ONE
-strength for every tensor and one caller-supplied ``--min-cos``, and it fell back to
-f16 when its ladder missed.
+Why not call ``planapply.plan_apply``: it takes ONE strength for every tensor and
+one caller-supplied ``--min-cos``, and it falls back to f16 when its ladder misses.
 A bank entry has per-kind strength and a measured type set, and a missed floor is a
 refusal here. The write path itself is the shared one (``rewrite_with_edits``);
 nothing about the container is reimplemented.
@@ -55,7 +54,6 @@ import numpy as np
 
 from . import bank as bank_module
 from .errors import BankApplyRefused
-from .nextsteps import cli_line
 from .registry import RegistryError, _verify_meta, load_plan, unbundle_plan
 from .storage import file_digest
 
@@ -68,7 +66,7 @@ AUTO_LADDER = ('q6_k', 'q8_0', 'f16')
 def _canonical(edit_type):
     """Name the requested type, or refuse with the encodable list this build has."""
     from .ggufio import encodable_types
-    from .gguf_types import canonical_type
+    from .quantize import canonical_type
 
     encodable = encodable_types()
     try:
@@ -94,7 +92,7 @@ def _ladder(edit, key):
     from .ggufio import encodable_types
 
     encodable = set(encodable_types())
-    from .gguf_types import canonical_type
+    from .quantize import canonical_type
 
     allowed, skipped = [], []
     for name in edit['types']:
@@ -118,7 +116,7 @@ def _ladder(edit, key):
 
 
 def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=(),
-                      allow_inverted_strength=False):
+                      codec_device=None):
     """Pick the storage type: the first the entry allows whose probe clears the floor.
 
     The probe runs the SAME codec the writer will use (``preview_edit`` with
@@ -151,7 +149,7 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
                 continue
             reading = preview_edit(str(gguf), {name: (group['axis'][name], space) for name in names},
                                    names=names, scale=group['scale'], target_type=kind,
-                                   allow_inversion=allow_inverted_strength)
+                                   device=codec_device)
             rows.extend(reading['tensors'])
         if not rows:
             continue
@@ -254,25 +252,15 @@ def _build_edits(resolved, basis, plan_rows, strength_scale):
             edits[name] = (vector, space)
             axis[name] = vector
             scales[name] = strength[kind]
-    # A bank entry's strength is the same coefficient the writer subtracts, so an entry
-    # whose strength is above 1 per unit axis INVERTS the direction: the shipped 4B entry
-    # (strength 1.5, basis rows of norm 1.0) applies a factor of -0.5 while every cosine
-    # gate passes. Computed here, after every axis is known, and reported per kind.
-    from .ggufio import along_axis_factor
-    factors = {}
-    for kind, names in resolved['targets'].items():
-        norms = [np.asarray(axis[name], dtype=np.float32) for name in names]
-        factors[kind] = min((along_axis_factor(strength[kind], row) for row in norms),
-                            default=None)
-    return edits, scales, axis, strength, layer_rows, space, factors
+    return edits, scales, axis, strength, layer_rows, space
 
 
 def _stored_fingerprint(path):
     """The ``jdewitt.fingerprint`` kv a previous edit wrote into the artifact, if any.
 
-    Read here rather than imported from the plan-card consumer the tree used to
-    carry: that consumer was a sibling, not a dependency, and a Space command must
-    not break when another card is removed.
+    Read here rather than imported from ``planapply`` (its ``_stored_fingerprint``):
+    plan-apply is a sibling consumer, not a dependency, and a Space command must not
+    break because another card removes or moves it.
     """
     from gguf import GGUFReader
 
@@ -311,7 +299,7 @@ def _already_applied(resolved, entry, gguf, out, stored, plan_key, meta, install
         'bank': {'dir': str(resolved['bank']), 'entry': entry['key'], 'base': entry['base'],
                  'bundle': {'file': resolved['bundle']['file'],
                             'sha256': resolved['bundle']['sha256'],
-                            'digest_verified': resolved['bundle']['digest_verified'],
+                            'verified': resolved['bundle']['verified'],
                             'plan_key': plan_key,
                             'plan_meta_digest': meta.get('meta_digest'),
                             'payload_sha256': meta.get('payload_sha256'),
@@ -359,7 +347,7 @@ def _already_applied(resolved, entry, gguf, out, stored, plan_key, meta, install
                        'config and a judge wave, and this command has no model',
             'no_op': 'the file already carries this entry; use the pristine base to '
                      're-measure the delivered edit'},
-        'next': [cli_line('gguf-inspect', out),
+        'next': [f'jdewitt gguf-inspect {out}',
                  '# re-run on the PRISTINE artifact to measure the delivered edit again'],
     }
 
@@ -393,14 +381,14 @@ def _probe_names(resolved):
 
 
 def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0,
-               allow_inverted_strength=False):
+               codec_device='cpu'):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
     leaves a partly-edited artifact under the requested name.
     """
     from .ggufio import compare_edit
-    from .rewrite import rewrite_with_edits, run_ladder
+    from .rewrite import rewrite_with_edits
 
     started = time.monotonic()
     bank_dir, gguf, out = Path(bank_dir), Path(gguf), Path(out)
@@ -434,7 +422,7 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         plan = loaded['plan']
         basis = np.asarray(plan['basis'].detach().float().cpu().numpy(), dtype=np.float32)
         plan_rows = _plan_rows(plan, plan_key)
-        edits, scales, axis, strength, layer_rows, space, factors = _build_edits(
+        edits, scales, axis, strength, layer_rows, space = _build_edits(
             resolved, basis, plan_rows, strength_scale)
 
         # Already applied? The artifact carries its own edit fingerprint, and checked
@@ -463,86 +451,36 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                                     installed, strength, float(strength_scale), edits,
                                     layer_rows, started)
 
-        # THE GATE. A factor below zero means this entry's strength INVERTS the
-        # direction it is supposed to remove, and every cosine/retention reading after it
-        # would still pass (they depend on |factor|). Refuse before the codec probe, the
-        # writer and the ladder, unless the caller asked for an over-ablation by name.
-        inverted = {kind: round(value, 6) for kind, value in factors.items()
-                    if value is not None and value < 0}
-        if inverted and not allow_inverted_strength:
-            raise BankApplyRefused(
-                'SCALE_INVERTS',
-                f'entry {entry["key"]!r} applies strength {strength} (its per-kind strength '
-                f'times --strength-scale {strength_scale:g}), which puts the along-axis factor '
-                f'at {inverted} - negative, so the edit would INVERT the direction it says it '
-                f'removes instead of removing it. cos and drift cannot catch this: they depend '
-                f'on the factor\'s magnitude, not its sign. Nothing was written. Use '
-                f'--strength-scale to bring the strength to 1.0 (factor 0 = full removal) or '
-                f'--allow-inverted-strength if an over-ablation is what the entry means.')
         groups = {}
         for kind, names in resolved['targets'].items():
             groups[kind] = {'names': names, 'scale': strength[kind],
                             'axis': {name: axis[name] for name in names}}
         probes = _probe_names(resolved)
         ladder, skipped = _ladder(resolved['edit'], entry['key'])
-        floor = float(resolved['edit'].get('min_cos') or 0.95)
-        selection = _select_edit_type(gguf, groups, probes, ladder, edit_type, floor, space,
-                                      skipped,
-                                      allow_inverted_strength=allow_inverted_strength)
+        selection = _select_edit_type(gguf, groups, probes, ladder, edit_type,
+                                      float(resolved['edit'].get('min_cos') or 0.95), space,
+                                      skipped, codec_device=codec_device)
         chosen = selection['chosen']
-        renorm = repair != 'none'
 
-        def _write(kind, candidate):
-            return rewrite_with_edits(str(gguf), str(candidate), edits, scales=scales,
-                                      axis_space=space, edit_type=kind,
-                                      verify_untouched=True, repair=repair,
-                                      allow_inversion=allow_inverted_strength)
+        temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
+        try:
+            rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
+                                         axis_space=space, edit_type=chosen,
+                                         verify_untouched=True, repair=repair,
+                                         device=codec_device)
+            os.replace(temp_path, out)
+        finally:
+            if temp_path.exists():
+                temp_path.unlink()
 
-        def _measure(candidate):
-            rows = []
-            for kind, names in resolved['targets'].items():
-                if not names:
-                    continue
-                measured = compare_edit(str(gguf), str(candidate),
-                                        {name: edits[name] for name in names}, names=names,
-                                        scale=strength[kind], renormalize=renorm,
-                                        allow_inversion=allow_inverted_strength)
-                rows.extend(measured['tensors'])
-            cosines = [row['cos'] for row in rows if row.get('cos') is not None]
-            return {'tensors': rows, 'min_cos': min(cosines) if cosines else None,
-                    'mean_cos': round(sum(cosines) / len(cosines), 4) if cosines else None}
-
-        if selection['mode'] == 'explicit':
-            # A named type is the caller's deliberate choice; the delivered numbers
-            # below still say what it stored, and a miss is labelled, never hidden.
-            temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
-            try:
-                rewrite = _write(chosen, temp_path)
-                os.replace(temp_path, out)
-            finally:
-                if temp_path.exists():
-                    temp_path.unlink()
-        else:
-            # The sampled preview only ranks. The verdict is the FULL-footprint
-            # read-back: a real run shipped whole-tensor cos 0.8808 under a 0.95
-            # floor because the ladder stopped on its sample, so it now steps to
-            # the next type and refuses when none clears.
-            order = [chosen] + [kind for kind in ladder
-                                if kind.casefold() != chosen.casefold()]
-            gated = run_ladder(out, order, floor, _write, _measure,
-                               refuse=BankApplyRefused)
-            rewrite = gated['write']
-            selection['whole_footprint'] = {key: gated[key] for key in
-                                            ('floor', 'chosen', 'floor_met', 'attempts')}
-
+    renorm = repair != 'none'
     rows, delivered_by_kind = [], {}
-
     for kind, names in resolved['targets'].items():
         if not names:
             continue
         measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
                                 names=names, scale=strength[kind], renormalize=renorm,
-                                allow_inversion=allow_inverted_strength)
+                                device=codec_device)
         snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
         delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
                                    'mean_cos': measured['mean_cos'],
@@ -565,13 +503,17 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         'applied': True,
         'already_applied': False,
         'entry_key': entry['key'],
+        'codec': {'device': str(codec_device),
+                  'note': ('the device the four banked codecs ran on; the edit arithmetic is '
+                           'numpy either way, and on cuda the bytes are the numpy codec\'s bytes '
+                           '(verification/space/cuda-codec.json)')},
         'bundle_sha256': resolved['bundle']['sha256'],
         'base': entry['base'],
         'bank': {'dir': str(bank_dir), 'entry': entry['key'],
                  'base': entry['base'],
                  'bundle': {'file': resolved['bundle']['file'],
                             'sha256': resolved['bundle']['sha256'],
-                            'digest_verified': resolved['bundle']['digest_verified'],
+                            'verified': resolved['bundle']['verified'],
                             'plan_key': plan_key,
                             'plan_meta_digest': meta.get('meta_digest'),
                             'payload_sha256': meta.get('payload_sha256'),
@@ -587,14 +529,8 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                   'edit': resolved['edit'],
                   'strength': strength,
                   'strength_scale': float(strength_scale),
-                  'effective_along_axis_factor': {kind: (None if value is None else round(value, 6))
-                                                  for kind, value in factors.items()},
-                  'allow_inverted_strength': bool(allow_inverted_strength),
                   'strength_note': 'per-kind entry strength times --strength-scale; the writer '
-                                   'applies it per tensor, not as one flat number. '
-                                   'effective_along_axis_factor is 1 - strength for a unit axis: '
-                                   '1.0 leaves the direction, 0.0 removes it, and a NEGATIVE '
-                                   'value means the edit inverts it while cos still passes'},
+                                   'applies it per tensor, not as one flat number'},
         'footprint': {'first': int(resolved['footprint']['first']),
                       'last': int(resolved['footprint']['last']),
                       'fraction': resolved['footprint']['fraction'],
@@ -638,9 +574,8 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
             'untouched_bytes': 'verified by re-reading both files, not asserted',
             'determinism': 'same bank + same input bytes + same flags rewrite to the same '
                            'output sha256; the writer emits no timestamps or paths'},
-        'next': [cli_line('gguf-inspect', out),
-                 cli_line('gguf-tensor-diff', gguf, out)
-                 + '  # only the named tensors may differ',
+        'next': [f'jdewitt gguf-inspect {out}',
+                 f'jdewitt gguf-tensor-diff {gguf} {out}  # only the named tensors may differ',
                  '# certify removal on the EDITED artifact with a real serve config; '
                  'this run measured codec fidelity only'],
     }

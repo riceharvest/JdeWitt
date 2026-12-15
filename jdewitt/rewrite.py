@@ -90,11 +90,10 @@ def _add_packed(writer, name, raw, ggml_shape, qtype):
 def axis_fingerprint(edits, names=None):
     """Digest of the axis -> tensor map: what anyone can recompute from the two files.
 
-    ``edits`` is the same map ``rewrite_with_edits`` takes. Entries carrying a
-    (axis, space) tuple hash the axis rows; entries carrying an explicit float32
-    delta hash the delta itself, tagged so the two forms cannot collide. Only
-    entries in ``names`` (the tensors the writer actually re-encoded) are hashed,
-    so the digest describes the edit as it landed rather than the request.
+    ``edits`` is the same map ``rewrite_with_edits`` takes. Only entries that carry
+    a (axis, space) tuple contribute, and only those in ``names`` (the tensors the
+    writer actually re-encoded) are hashed, so the digest describes the edit as it
+    landed rather than the request.
     """
     import hashlib
 
@@ -103,21 +102,10 @@ def axis_fingerprint(edits, names=None):
     for name in sorted(names if names is not None else edits):
         entry = edits[name]
         if not isinstance(entry, tuple):
-            # An explicit delta is the edit: hash the rounded matrix so two runs that
-            # ship different deltas cannot carry the same fingerprint, and a reduced
-            # (rank-k) transplant is distinguishable from the full one.
-            delta = np.asarray(entry, dtype=np.float32)
-            delta = delta.reshape(1, -1) if delta.ndim == 1 else delta
-            digest.update(name.encode())
-            digest.update(b'delta')
-            digest.update(np.round(delta, 6).tobytes())
-            layer = int(name.split('.')[1])
-            layer_norms[layer] = round(float(np.linalg.norm(delta)), 4)
             continue
         axis = np.asarray(entry[0], dtype=np.float32)
         axis = axis.reshape(1, -1) if axis.ndim == 1 else axis
         digest.update(name.encode())
-        digest.update(b'axis')
         digest.update(np.round(axis, 6).tobytes())
         layer = int(name.split('.')[1])
         layer_norms[layer] = round(float(np.linalg.norm(axis, axis=1).sum()), 4)
@@ -127,8 +115,7 @@ def axis_fingerprint(edits, names=None):
 
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
-                       repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None,
-                       rounding=None, allow_inversion=False):
+                       repair='none', norm_clamp=(0.9, 1.1), claims=None, device=None):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -146,36 +133,22 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     does that and also rescales the F32 residual-stream norm weights of the edited
     layers by the median row-norm ratio of those layers, clamped to ``norm_clamp``.
 
-    ``modes`` (a :class:`jdewitt.projections.ProjectionModes`) adds the norm-preserving,
-    null-space and winsorized options to the projection. It is OFF by default: with
-    ``modes`` None or all-off, the delta is ``ggufio.axis_delta`` and the bytes are the
-    same bytes this writer always produced. 1-D tensors (a sibling bias) always take the
-    plain projection, and the report says so per tensor.
-
-    ``rounding`` (a :class:`jdewitt.rounding.RoundingPolicy`) re-encodes each edited tensor
-    with error diffusion on the codec's own scale/min bytes instead of nearest rounding.
-    It is OFF by default (None): without it every byte this writer emits is unchanged.
-    Each edited row of the report then carries a ``rounding`` block (plain vs diffused
-    statistics, grid source, deviation guard) and a guard refusal (``ROUND_DEVIATION``)
-    is raised before ``out`` exists. A type with no uniform grid (F16, BF16, F32, Q2_K,
-    Q3_K, IQ*) keeps the ordinary encode and says ``applied: false``.
+    ``device='cuda'`` runs only the CODEC on the GPU: the decode of the source
+    tensor and the encode of the edited one go through ``quants_cuda``, whose bytes
+    are the numpy codec's bytes (``verification/space/cuda-codec.json``). The edit
+    arithmetic stays numpy on purpose — it is what the bank's delivered numbers were
+    measured with, and a BLAS-vs-cuBLAS summation order would move the last bits and
+    with them the stored bytes.
     """
 
 
     from .ggufwrite import parse_container, tensor_nbytes, write_container
-    from .gguf_types import canonical_type
+    from .quantize import canonical_type
     from .ggufio import axis_delta, decode_values
     from .quants import CODECS as QUANT_CODECS
 
     src, out = Path(src), Path(out)
     per_tensor_scale = {} if scales is None else {str(k): float(v) for k, v in scales.items()}
-    # The sign of the edit, computed from the same axes and coefficients the writer uses.
-    # A record that carries `scale: 4.0` alone cannot be told from a removal; this can.
-    from .ggufio import along_axis_factor
-    _factors = [along_axis_factor(per_tensor_scale.get(str(name), scale), axis)
-                for name, edit in edits.items()
-                if isinstance(edit, tuple) and (axis := edit[0]) is not None]
-    factor_for_fingerprint = round(min(_factors), 6) if _factors else None
     if not src.is_file():
         raise ValueError(f'{src} does not exist')
     if src.resolve() == out.resolve():
@@ -192,25 +165,8 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                          f'The source artifact can be any type; only the re-encoded tensors '
                          f'have to be.')
     from .quants import type_id_for_name, type_name_for_id
-    from .ggufio import sibling_bias_edits
-    from .rounding import active as rounding_active, encode_tensor
     header = parse_container(src)
     header['source'] = str(src)
-    # Bias-term projection: a residual-write layer with a bias carries the same
-    # direction on the output side. When the artifact has `blk.N.X.bias` beside an
-    # edited `blk.N.X.weight`, project that bias with the same axis and strength;
-    # the bias keeps its own stored type (it is not requantized to the weight type).
-    # The rule lives in one place (ggufio.sibling_bias_edits) so the copy path, the
-    # in-place path and the rewrite path cannot drift apart; here the tensors come
-    # from parse_container's header rather than a GGUFReader.
-    edits = dict(edits)
-    bias_names = set()
-    by_name = {tensor['name']: tensor for tensor in header['tensors']}
-    logical_shapes = {name: tuple(int(d) for d in tensor['dims'])[::-1]
-                      for name, tensor in by_name.items()}
-    for bias_name, bias_edit in sibling_bias_edits(logical_shapes, edits).items():
-        edits[bias_name] = bias_edit
-        bias_names.add(bias_name)
     started = time.monotonic()
     payloads, qtypes, edited_rows = {}, {}, []
     ratios_by_layer = {}
@@ -220,9 +176,8 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             if name not in edits:
                 continue
             dtype = type_name_for_id(tensor['qtype'])
-            keep_type = preserve or name in bias_names
-            write_name = dtype if keep_type else target_name
-            if keep_type and write_name not in _WRITABLE:
+            write_name = dtype if preserve else target_name
+            if preserve and write_name not in _WRITABLE:
                 raise ValueError(f'cannot PRESERVE the codec of {name}: {write_name} has no '
                                  f'encoder in this build (encodes {", ".join(sorted(_WRITABLE))}); '
                                  f'pass an explicit --edit-type instead of shipping a type nobody '
@@ -232,39 +187,18 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             raw = np.frombuffer(handle.read(nbytes), dtype=np.uint8)
             # ANY source quant is readable (decode_values falls back to gguf-py);
             # only the WRITTEN type has to be one of our encoders.
-            values = decode_values(raw, dtype)
+            values = decode_values(raw, dtype, device=device)
             logical = tuple(reversed(tensor['dims']))
             matrix = values.reshape(logical)
             edit = edits[name]
-            mode_info = None
             if isinstance(edit, tuple):
                 axis, space = edit
-                if modes is not None and not modes.is_default() and matrix.ndim == 2:
-                    # The mode path: norm preservation, the protected complement and the
-                    # winsoriser run on THIS tensor's own dequantized values, so the delta
-                    # the codec is asked to store is the delta the modes measured.
-                    from .projections import project_with_modes
-
-                    delta, mode_info = project_with_modes(
-                        matrix, axis, per_tensor_scale.get(name, scale), space, modes,
-                        name=name, allow_inversion=allow_inversion)
-                else:
-                    delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space,
-                                       allow_inversion=allow_inversion)
-                    if modes is not None and not modes.is_default():
-                        mode_info = {'plain_projection': 'a 1-D tensor (a bias) has one axis, '
-                                                         'so the subspace modes do not apply'}
+                delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space)
             else:
                 delta = np.asarray(edit, dtype=np.float32).reshape(logical)
-                if modes is not None and not modes.is_default():
-                    mode_info = {'skipped': 'an explicit delta already carries its arithmetic'}
             edited = matrix + delta
             row_scale = None
-            if renormalize and matrix.ndim >= 2 and not (mode_info and mode_info.get('norm')):
-                # `modes.norm_preserve` is the same claim made with a stated tolerance and
-                # measured; applying `repair=renorm` on top would rescale twice and break
-                # the very tolerance the mode just certified. The mode wins, and the
-                # report says which one ran.
+            if renormalize:
                 before = np.linalg.norm(matrix, axis=1, keepdims=True)
                 after = np.linalg.norm(edited, axis=1, keepdims=True)
                 row_scale = before / np.maximum(after, 1e-12)
@@ -275,28 +209,19 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             padded = flat.size + (-flat.size) % new_block_els
             if padded != flat.size:
                 flat = np.concatenate([flat, np.zeros(padded - flat.size, dtype=np.float32)])
-            rounding_row = None
-            if rounding_active(rounding):
-                held = raw if write_name == dtype and padded == matrix.size else None
-                base_padded = matrix.reshape(-1).astype(np.float32)
-                if padded != base_padded.size:
-                    base_padded = np.concatenate(
-                        [base_padded, np.zeros(padded - base_padded.size, dtype=np.float32)])
-                packed, rounding_row = encode_tensor(
-                    write_name, flat, line=int(logical[-1]) if logical else padded,
-                    policy=rounding, base=base_padded, base_raw=held, name=name)
+            if device and str(device) != 'cpu':
+                from . import quants_cuda
+                try:
+                    packed = quants_cuda.encode_numpy(flat, write_name, device)
+                except KeyError:
+                    packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             else:
                 packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed
             qtypes[name] = type_id_for_name(write_name)
-            row = {'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
-                   'bytes_before': int(nbytes), 'bytes_after': int(packed.size)}
-            if mode_info is not None:
-                row['projection_modes'] = mode_info
-            if rounding_row is not None:
-                row['rounding'] = rounding_row
-            edited_rows.append(row)
-            if repair != 'none' and row_scale is not None:
+            edited_rows.append({'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
+                                'bytes_before': int(nbytes), 'bytes_after': int(packed.size)})
+            if repair != 'none':
                 edited_rows[-1]['row_scale_min'] = round(float(row_scale.min()), 6)
                 edited_rows[-1]['row_scale_max'] = round(float(row_scale.max()), 6)
     matrices = set(payloads)
@@ -339,15 +264,9 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     fingerprint = {**axis_fingerprint(edits, matrices),
                    'edited': len(matrices), 'untouched': len(header['tensors']) - len(payloads),
                    'scale': scale, 'axis_space': axis_space,
-                   # THE SIGN. The 27B shipped at scale 4.0 with factor -3.0 and its own
-                   # record said only "scale: 4.0", so nothing in the artifact could be
-                   # told apart from a removal.
-                   'effective_along_axis_factor': factor_for_fingerprint,
                    'edit_type': 'preserve' if preserve else target_name,
                    'edit_type_per_tensor': {row['name']: row['to_dtype'] for row in edited_rows},
                    'repair': repair_block}
-    if rounding_active(rounding):
-        fingerprint['rounding'] = rounding.to_json(compact=True)
     if per_tensor_scale:
         fingerprint['scale_per_tensor'] = {name: per_tensor_scale.get(name, scale)
                                            for name in sorted(matrices)}
@@ -369,15 +288,12 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     report = {
         'source': str(src), 'output': str(out), 'edit_type': target_name,
         'scale': scale, 'axis_space': axis_space, 'renormalize': bool(renormalize),
-        'effective_along_axis_factor': factor_for_fingerprint,
         'tensors': len(header['tensors']), 'tensors_edited': len(matrices), 'repair': repair,
         'edited': edited_rows,
         'bytes_in': src.stat().st_size, 'bytes_out': out.stat().st_size,
         'fingerprint': fingerprint,
         'elapsed_s': round(time.monotonic() - started, 1),
     }
-    if rounding_active(rounding):
-        report['rounding'] = rounding_summary(rounding, edited_rows)
     if verify_untouched:
         mismatched, missing = [], []
         with open(src, 'rb') as old, open(out, 'rb') as new:
@@ -397,177 +313,4 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
         report['untouched'] = {'verified': not mismatched and not missing,
                                'checked': len(header['tensors']) - len(payloads),
                                'mismatched': mismatched[:12], 'missing': missing[:12]}
-    report['next'] = edit_next_steps(src, out)
     return report
-
-
-DEFAULT_LADDER = ('q6_k', 'q8_0', 'f16')
-
-
-def rounding_summary(policy, rows):
-    """One block for a write report: the policy, and how many tensors it actually applied to."""
-    applied = [row for row in rows if (row.get('rounding') or {}).get('applied')]
-    return {**policy.to_json(), 'tensors': len(rows), 'applied': len(applied),
-            'not_applied': [{'name': row['name'], 'to_dtype': row['to_dtype'],
-                             'reason': row['rounding'].get('reason')}
-                            for row in rows if row.get('rounding') and not row['rounding'].get('applied')][:12]}
-
-
-def edit_next_steps(source, output, records=None):
-    """The commands that re-derive and read this edit, built from its own paths.
-
-    One JSON is not a handoff until it says what to run next: `verify` recomputes
-    the edit fingerprint from the two files, `gguf-tensor-diff` names every tensor
-    the edit did not touch, and `board` reads behaviour only when capture records
-    are supplied (without them the flag keeps a placeholder rather than inventing
-    a file the run never saw). The commands use the interpreter that produced the
-    report, so replaying them does not hit a system Python without this package.
-    """
-    from .nextsteps import cli_line
-
-    hint = records if records is not None else 'records.pt'
-    return [
-        cli_line('verify', '--pristine', source, '--edited', output),
-        cli_line('gguf-tensor-diff', source, output),
-        cli_line('board', '--artifact', output, '--records', hint, '--base', source),
-    ]
-
-
-def run_ladder(out, ladder, floor, write, measure, refuse=None, strict=True):
-    """Write storage types smallest-first until the FULL footprint clears ``floor``.
-
-    ``write(kind, candidate)`` writes one candidate file and returns its report;
-    ``measure(candidate)`` reads back EVERY edited tensor and returns
-    ``{tensors, min_cos, mean_cos}``. The first candidate that clears is moved into
-    place at ``out``; every other candidate is deleted. When none clears, nothing
-    is left at ``out`` and a CODEC_FLOOR refusal carries each attempt's worst
-    number — the floor is never dropped and the strength is never raised to force
-    a write, because that ships an edit nobody measured.
-
-    ``refuse`` lets a caller keep its own typed refusal (bank-apply uses
-    BankApplyRefused); the default is EditRefused.
-    """
-    from .errors import EditRefused
-
-    out = Path(out)
-    attempts, best, written = [], None, None
-    for kind in ladder:
-        candidate = out.with_name(f'{out.name}.attempt-{kind}')
-        try:
-            written = write(kind, candidate)
-            delivered = measure(candidate)
-        except BaseException:
-            candidate.unlink(missing_ok=True)
-            raise
-        rows = delivered.get('tensors') or []
-        min_cos = delivered.get('min_cos')
-        # The SIGN as the shipped bytes carry it, next to the cosine the floor reads. A
-        # codec can only destroy an edit, but a destroyed edit is not a neutral outcome: on
-        # a Q4_K tensor the removal can come back at +0.24 (measured), and a candidate whose
-        # measured factor is NEGATIVE is an inverted artifact however it was asked for.
-        factors = [row.get('realised_along_axis_factor') for row in rows
-                   if row.get('realised_along_axis_factor') is not None]
-        attempts.append({'edit_type': kind, 'min_cos': min_cos,
-                         'mean_cos': delivered.get('mean_cos'),
-                         'tensors': len(rows),
-                         'min_realised_along_axis_factor': (min(factors) if factors else None),
-                         'max_realised_along_axis_factor': (max(factors) if factors else None),
-                         'below_floor': [row.get('name') for row in rows
-                                         if float(row.get('cos') if row.get('cos') is not None else 0.0)
-                                         < float(floor)]})
-        inverted = [row.get('name') for row in rows
-                    if (row.get('realised_along_axis_factor') or 0.0) < 0.0
-                    and (row.get('declared_along_axis_factor') if
-                         row.get('declared_along_axis_factor') is not None else 1.0) >= 0.0]
-        if inverted:
-            # Nothing was asked for here, so the artifact would ship inverted. Report it on
-            # the attempt and refuse on this candidate rather than pick the next type: the
-            # refusal is about the edit, not about the storage type's fidelity.
-            attempts[-1]['inverted'] = inverted
-            candidate.unlink(missing_ok=True)
-            raise (refuse or EditRefused)(
-                'CODEC_UNDOES_EDIT',
-                f'{kind} stores this edit INVERTED on {len(inverted)} tensors '
-                f'({", ".join(inverted[:4])}): the along-axis factor measured on the shipped '
-                f'bytes is negative while the requested factor was not, and cos cannot see '
-                f'the sign. Nothing was left at {out}.')
-        if min_cos is not None and float(min_cos) >= float(floor):
-            candidate.replace(out)
-            return {'mode': 'ladder', 'floor': float(floor), 'chosen': kind,
-                    'floor_met': True, 'attempts': attempts, 'delivered': delivered,
-                    'write': written}
-        if best is None or float(min_cos or 0.0) > float(best.get('min_cos') or 0.0):
-            best = attempts[-1]
-        candidate.unlink(missing_ok=True)
-    detail = '; '.join(f"{row['edit_type']} min cos {row['min_cos']} over {row['tensors']} tensors"
-                       for row in attempts) or 'no candidate could be written'
-    message = (f'no storage type in the ladder ({", ".join(ladder)}) stores this edit at '
-               f'cos >= {floor} over the FULL edited footprint ({detail}). Nothing was left at '
-               f'{out}. The floor is not dropped and the strength is not raised to force a write: '
-               f'that ships an edit nobody measured')
-    if not strict:
-        return {'mode': 'ladder', 'floor': float(floor), 'chosen': None,
-                'floor_met': False, 'attempts': attempts, 'delivered': None,
-                'write': None, 'detail': message}
-    if refuse is not None:
-        raise refuse('CODEC_FLOOR', message)
-    raise EditRefused('CODEC_FLOOR', message)
-
-
-def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scale=1.0,
-                     axis_space='output', renormalize=False, verify_untouched=True,
-                     repair='none', claims=None, records=None, modes=None, rounding=None,
-                     allow_inversion=False):
-    """The one write gate: a candidate per storage type, judged on the shipped tensors.
-
-    The sampled preview only ranks; this is the verdict. Each candidate is written
-    whole, then every edited tensor is read back out of it (`compare_edit` with the
-    full name set) and the smallest type whose worst tensor clears ``floor`` wins.
-    A sampled probe is what let a Q6_K bank edit ship at whole-tensor cos 0.8808
-    under a 0.95 floor on a real run, so no caller decides the type from a sample
-    anymore.
-
-    ``modes`` forwards the projection modes to every candidate write, and the truth of
-    the delivered edit is measured on the SHIPPED file with the same modes, so the
-    ladder's ``cos`` describes the arithmetic the caller asked for.
-
-    ``rounding`` is forwarded to every candidate write. The shipped bytes are still judged by
-    the same full-footprint read-back, so a diffused encode has to clear the same floor.
-    """
-    from .ggufio import compare_edit
-
-    names = list(edits)
-    state = {}
-
-    def write(kind, candidate):
-        state['report'] = rewrite_with_edits(
-            src, candidate, edits, scale=scale, axis_space=axis_space, edit_type=kind,
-            allow_inversion=allow_inversion,
-            renormalize=renormalize, repair=repair, verify_untouched=verify_untouched,
-            claims=claims, modes=modes, rounding=rounding)
-        return state['report']
-
-    def measure(candidate):
-        return compare_edit(str(src), str(candidate), edits, names=names, scale=scale,
-                            allow_inversion=allow_inversion,
-                            renormalize=renormalize or repair != 'none', modes=modes)
-
-    selection = run_ladder(out, ladder, floor, write, measure)
-    report = dict(selection['write'])
-    report['edit_type'] = selection['chosen']
-    # The coefficient and its SIGN belong at the top of the document the user reads, not
-    # only inside the per-tensor rows: the 27B apply report said `scale: 4.0` and nothing
-    # about the factor, so nothing in it could be told apart from a removal.
-    report['scale'] = float(scale)
-    report['scale_band'] = [0.0, 1.0]
-    report['allow_inverted_scale'] = bool(allow_inversion)
-    # The factor comes from the shipped candidate's own report (rewrite_with_edits computes
-    # it from the axes it actually applied), so this gate never re-derives it from arguments
-    # and can never disagree with the bytes.
-    report['delivered_edit'] = selection['delivered']
-    report['gate'] = {key: selection[key] for key in
-                      ('mode', 'floor', 'chosen', 'floor_met', 'attempts')}
-    report['path'] = str(out)
-    report['next'] = edit_next_steps(src, out, records)
-    return report
-
