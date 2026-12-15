@@ -67,9 +67,7 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
 
-from . import moe
 
 SCHEMA = 'jdewitt-routing-v1'
 
@@ -243,6 +241,7 @@ def to_numpy(value):
     are duck-typed, so a caller that owns torch still gets a torch-free module and a
     fixture that owns nothing gets the same code path.
     """
+    import numpy as np
     if value is None:
         return None
     if isinstance(value, np.ndarray):
@@ -271,6 +270,7 @@ def to_numpy(value):
 
 def _is_integer(value):
     """True when ``value`` holds integer data (an index tensor, not a score)."""
+    import numpy as np
     kind = getattr(getattr(value, 'dtype', None), 'kind', None)
     if kind is None:
         try:
@@ -297,6 +297,7 @@ def _sequence(module):
     Containers are recognised by behaviour — length plus iteration plus submodules —
     because a container that is not ``nn.ModuleList`` must count as well as one that is.
     """
+    import numpy as np
     if isinstance(module, np.ndarray):
         return None
     if not (hasattr(module, 'modules') and hasattr(module, '__len__')
@@ -343,6 +344,7 @@ def expert_count_evidence(block):
       some other repeated block, and reading its length as an expert count would be a
       guess.
     """
+    from . import moe
     evidence = {}
 
     def note(count, label):
@@ -589,6 +591,7 @@ def recorded_weight(value):
 
 def softmax(logits):
     """A numerically stable softmax over the last axis."""
+    import numpy as np
     array = np.asarray(logits, dtype=np.float64)
     shifted = array - array.max(axis=-1, keepdims=True)
     exponentials = np.exp(shifted)
@@ -597,6 +600,7 @@ def softmax(logits):
 
 def _distribution(array, experts):
     """True when ``array`` already IS a router distribution (rows normalised)."""
+    import numpy as np
     if array.shape[-1] != experts or array.size == 0:
         return False
     if (array < -1e-6).any() or (array > 1 + 1e-6).any():
@@ -619,6 +623,7 @@ def read_router(module, args, output, *, experts, hidden, row_per_expert=True):
     Returns ``None`` when neither route yields a per-expert distribution. Nothing here
     invents a distribution from a shape that merely looks close.
     """
+    import numpy as np
     candidate = output
     if isinstance(candidate, tuple):
         candidate = candidate[0] if candidate else None
@@ -729,6 +734,7 @@ class RoutingCapture:
         return hook
 
     def _read(self, site, module, args, output):
+        import numpy as np
         read = read_router(module, args, output, experts=site.experts, hidden=site.hidden,
                            row_per_expert=site.row_per_expert)
         if read is None:
