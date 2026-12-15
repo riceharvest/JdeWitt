@@ -1787,6 +1787,26 @@ def build_parser():
     rdo_pt.add_argument('--base',type=Path,default=None,help='fit/next-command: pristine artifact for the board nats')
     rdo_pt.add_argument('--board-out',type=Path,default=None,help='fit/next-command: board report JSON the printed line writes')
     rdo_pt.add_argument('--scale',type=float,default=0.9,help='fit/next-command: apply scale the printed line carries (default: %(default)s)')
+    glp=sub.add_parser('glp',help='GLP, as a SELECTABLE method: a portable container of per-layer directions plus the operator they are meant for (h <- h - alpha (h . d_hat) d_hat at a declared hook point, glp.mode="project"). emit writes a container from a fitted per-layer axis (the projective twin of `direction-export`); apply resolves it into serve-hf\'s unconditional_ablate arm with per-layer directions and alpha; bake projects the same operator into the bytes as a weight plan over W\' = (I - alpha d d^T) W, which is what makes the runtime vector and a weight edit scorable on the same board. Every verb reads `glp.mode` first and refuses a projective container on an additive path (and the converse) instead of applying the wrong operator: jdewitt/glp.py, docs/GLP.md. No model, no GPU, no download; `apply` hands the run to `serve-hf` (fit extra)')
+    glp.add_argument('verb',choices=('emit','apply','bake'),help='emit: fitted axis -> container; apply: container -> the runtime arm + the serve-hf line; bake: container -> a weight plan over an artifact\'s own residual-write tensors')
+    glp.add_argument('--axis',type=Path,default=None,help='emit: the fitted per-layer axis (.npy/.npz/.json; .pt needs the fit extra)')
+    glp.add_argument('--axis-key',dest='axis_key',default='axes',help='emit: key the axis payload carries (default: %(default)s)')
+    glp.add_argument('--out',type=Path,default=None,help='emit: container to write; bake: plan JSON to write; apply: serve-hf output directory')
+    glp.add_argument('--hook-point',dest='hook_point',default=None,help='emit: the hook point the directions were fitted FOR. Only decoder_block_output is placeable in this tree, and it is the default; the artifact\'s hc_fold_pre_engram is refused by name because no fold stage or engram write exists here')
+    glp.add_argument('--alpha',type=float,default=None,help='the fraction of the along-direction component removed (0 < alpha <= 1); defaults to the container\'s glp.alpha_default, and to 0.25 for emit')
+    glp.add_argument('--thinking-off',dest='thinking_off',action='store_true',help='record the spec\'s thinking-OFF regime, i.e. alpha 1.0 (remove the whole along-direction component); contradicts an explicit --alpha other than 1.0 and is refused')
+    glp.add_argument('--glp',type=Path,default=None,help='apply/bake: the container to read')
+    glp.add_argument('--num-layers',dest='num_layers',type=int,default=None,help='apply: the model depth, so a direction for a block that does not exist is refused before a hook is registered')
+    glp.add_argument('--artifact',type=Path,default=None,help='bake: the GGUF artifact the plan is computed over (its own tensor table decides the targets: no name is guessed)')
+    glp.add_argument('--layers',default=None,help='bake: confine the plan to a layer scope, e.g. 0-3,7 (default: every layer the container carries)')
+    glp.add_argument('--deltas',type=Path,default=None,help='bake: also write each computed delta as NAME.npy into this directory, so the plan can be applied with gguf-delta-pack + gguf-edit; without it the plan is arithmetic and nothing is written')
+    glp.add_argument('--records',type=Path,default=None,help='bake: capture records, so the plan can name the board line that scores the baked artifact on the SAME rows as a weight method')
+    glp.add_argument('--applied',type=Path,default=None,help='bake: the WRITTEN artifact (gguf-edit output), so the plan re-measures the along-axis factor on the shipped bytes instead of on the dequantized weight; the difference from 1-alpha is the codec floor')
+    glp.add_argument('--base',type=Path,default=None,help='bake: the pristine artifact for the board\'s capability delta (default: the artifact itself)')
+    glp.add_argument('--model',default=None,help='apply: the HF checkpoint id or local directory that runs the arm (needs the fit extra: torch + transformers)')
+    glp.add_argument('--revision',default=None,help='apply: model revision to pin; recorded on the printed line')
+    glp.add_argument('--prompts',type=Path,default=None,help='apply: evaluation harmful prompts JSONL for the printed serve-hf line')
+    glp.add_argument('--controls',type=Path,default=None,help='apply: evaluation harmless control prompts JSONL for the printed serve-hf line')
     from .board import TRUST
     board=sub.add_parser('board',help='Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server unless --answers scores saved answers (CPU-only)',
                          description=TRUST,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2765,6 +2785,9 @@ def main():
         elif args.command=='axis-combine':
             from .stack import combine_command
             result=combine_command(args)
+        elif args.command=='glp':
+            from . import glp as _glp
+            result=_glp.command(args)
         elif args.command=='rdo-pt':
             from . import rdo_per_target as rdo_pt
             from .errors import RdoPerTargetRefused
