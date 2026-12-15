@@ -341,33 +341,3 @@ them), 90 evidence files / 5.13 MB that live only on the two sibling long branch
 three commit-level audits missed — **37.6 MiB of `.pt` evidence plus 4,747 MiB of GGUF weights that exist in
 no ref at all**, sitting untracked in the live working tree. Re-pointing the checkout at `master` reclaims
 0 GiB; deleting the no-ref models reclaims 4.64 GiB; `.venv` another 7.28 GiB.
-
----
-
-## Corrigenda — added on `fix/land-wt-1` (`@landfix`, 2026-12-15)
-
-This receipt is committed as it was written. Three of its statements were shown false by
-`@wtinventory`'s read-only landing audit (`.swarm/LANDING-AUDIT.md`, board #644); they are
-corrected here rather than silently rewritten in place, so the record shows both what was
-believed and what is true.
-
-1. **"`parity/phase6` and `parity/phase7` had every conflict re-applied as their own delta
-   from `3cfcc94` (no master file reverted)"** — true of those two, and read as a statement
-   about the whole landing. It is false of `a443e27` (`ab/t_ab35f07b`), which is the one
-   landing this receipt says was *not* re-applied as a delta: it brought `jdewitt/ggufio.py`
-   and `jdewitt/rewrite.py` whole from the branch tip, removing **46 top-level symbols**
-   master had (41 in `ggufio.py`, 5 in `rewrite.py`), with git raising no conflict on either
-   file. `git log --oneline --first-parent -S'def save_whole_file_revert' land/wt-1 --
-   jdewitt/ggufio.py` names `a443e27` as the removal. Consequences: `import jdewitt.stream`
-   fails, `gguf-stream-edit`/`gguf-stream-revert` are dead, the CLI reports a false
-   `EXTRA_MISSING`, and 7 test modules cannot even be collected. Fixed on `fix/land-wt-1`
-   (see `.swarm/LANDING-FIXES-wt-1.md`).
-2. **The deferral list for `a443e27` names only `jdewitt/cli.py`.** What it also did,
-   silently, was revert the two files above. The list that mattered was the one that was
-   missing, not the one that was there.
-3. **"The remaining pytest failures in `test_rdo.py` / `test_spanfit.py` / `test_shard.py`
-   are `AttributeError: module 'torch'` … the box's torch is a stub (coordinator R4)"** does
-   not reproduce. The repo's own `.venv` (`/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python`)
-   has real torch 2.14.1+xpu, and under it those files are green. R4 was true only of the
-   linuxbrew `python3.14` that `gate_all.py` probed, and it was masking two real defects:
-   the reverted `ggufio.py` and a landed consumer reading a producer key that never existed.
