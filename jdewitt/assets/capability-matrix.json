@@ -1133,6 +1133,7 @@
     "RANKK.md",
     "README.md",
     "RUNTIME-CONDITIONAL.md",
+    "docs/ABLATION-SCALE.md",
     "docs/AGENT-FIRST.md",
     "docs/BACKEND.md",
     "docs/DIRECTIONS.md",
@@ -1143,6 +1144,7 @@
     "docs/PROCESS_STATUS.md",
     "docs/RDO-OPTIMISER.md",
     "docs/ROUTE-GUIDE.md",
+    "docs/SCALE-AUDIT-AXIS-FORMS.md",
     "docs/SENSITIVITY.md"
    ],
    "evidence": [
@@ -7121,6 +7123,7 @@
     "docs/GGUF-NATIVE.md",
     "docs/PLAN-NEXT.md",
     "docs/RUNNING-ROADMAP.md",
+    "docs/SCALE-AUDIT-AXIS-FORMS.md",
     "docs/SPACE-ROADMAP.md",
     "docs/VOCAB-DELETE.md"
    ],
@@ -9330,6 +9333,59 @@
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
+  },
+  {
+   "artifact_in": [
+    "corpus",
+    "gguf"
+   ],
+   "artifact_out": [
+    "gguf",
+    "report"
+   ],
+   "command": "python -m jdewitt.cli vocab-restring",
+   "dispatch": "branch",
+   "documented_in": [],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/errors.py",
+    "jdewitt/nextsteps.py"
+   ],
+   "handler_modules": [
+    "errors",
+    "nextsteps",
+    "rdo_per_target",
+    "refusal_shape",
+    "vocabconjugate",
+    "vocabremap",
+    "vocabremap_weights",
+    "vocabrestring"
+   ],
+   "id": "cmd:vocab-restring",
+   "intent": "unclassified",
+   "lab": false,
+   "limitation": "needs nothing installed; mandatory: --weights",
+   "needs": [],
+   "needs_when_path_taken": [],
+   "operates_on": [
+    "corpus",
+    "report",
+    "weights"
+   ],
+   "path_flags": [
+    "json",
+    "out",
+    "table",
+    "weights"
+   ],
+   "required_flags": [
+    "--weights"
+   ],
+   "schema_enforced": false,
+   "summary": "Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner's string. Ids, token_type, merges and every tensor byte stay put; no model loads",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
   }
  ],
  "schema": "capability-matrix/1",
@@ -9350,7 +9406,7 @@
    "behind_an_extra": 25,
    "lab_only": 8,
    "no_dispatch_branch": 0,
-   "not_documented": 29,
+   "not_documented": 30,
    "script_only": 2
   },
   "by_intent": {
@@ -9365,11 +9421,12 @@
    "runtime": 2,
    "search": 20,
    "self": 8,
-   "track": 8
+   "track": 8,
+   "unclassified": 1
   },
   "by_surface": {
    "architecture": 2,
-   "cli": 146,
+   "cli": 147,
    "method": 19,
    "script": 2
   },
@@ -9378,10 +9435,10 @@
   "lab_only": 8,
   "needs_an_extra": 25,
   "not_usable_now": 16,
-  "plain_install": 132,
-  "rows": 169,
-  "undocumented": 29,
-  "usable_now": 153
+  "plain_install": 133,
+  "rows": 170,
+  "undocumented": 30,
+  "usable_now": 154
  },
  "surfaces": {
   "architectures": {
@@ -9399,7 +9456,7 @@
    },
    "total": 31
   },
-  "commands": 146,
+  "commands": 147,
   "dispatch_without_modules": [],
   "else_branch_modules": [
    "errors"

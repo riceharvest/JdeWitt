@@ -9,14 +9,14 @@ Nothing here is typed by hand, including the numbers: change a help string, add 
 verb or fix a dispatch branch and both files are stale until regenerated, which is
 the point.
 
-**169 capabilities**: 146 verbs, 19 method rows, 2 architecture tiers and 2 script-only entry points. **153 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 132 need nothing beyond the core `numpy` + `gguf` install.
+**170 capabilities**: 147 verbs, 19 method rows, 2 architecture tiers and 2 script-only entry points. **154 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 133 need nothing beyond the core `numpy` + `gguf` install.
 **That count is scoped to one interpreter, on purpose.** The same tree under a
 different interpreter reports a different total -- a machine with a real torch and
 a `llama-server` runs rows that a bare `python3` cannot -- so the JSON records the
 environment it describes and `--check` reports a different one as
 `environment_drift` rather than believing either number.
 
-**What is buried, counted rather than hinted at.** 25 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 8 are lab-only or experimental, 2 is reachable only as a script, 0 verb is declared by the parser and dispatched by no branch, and 29 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
+**What is buried, counted rather than hinted at.** 25 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 8 are lab-only or experimental, 2 is reachable only as a script, 0 verb is declared by the parser and dispatched by no branch, and 30 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
 
 **Reading a line.** `command` — what it does, then *operates on · reads · writes ·
 needs · mandatory flags · may need · status*. `ok` means usable on the interpreter
