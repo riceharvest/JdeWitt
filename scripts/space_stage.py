@@ -93,6 +93,39 @@ def _module_path(module):
     return init if init.is_file() else None
 
 
+def _defines(init_path, attribute):
+    """Whether a package `__init__.py` declares `attribute` itself.
+
+    `from jdewitt import __version__` names an attribute of the package, not a
+    module, and refusing it as a missing import is how a vendored `__init__`
+    becomes unstageable. Only a top-level declaration counts: a name a nested
+    function assigns is not what an importer receives.
+    """
+    if not attribute:
+        return False
+    try:
+        tree = ast.parse(init_path.read_text())
+    except (OSError, SyntaxError):
+        return False
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if node.name == attribute:
+                return True
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(target, ast.Name) and target.id == attribute
+                   for target in targets):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            if any((alias.asname or alias.name) == attribute for alias in node.names):
+                return True
+        elif isinstance(node, ast.Import):
+            if any((alias.asname or alias.name.split('.')[0]) == attribute
+                   for alias in node.names):
+                return True
+    return False
+
+
 def _imports(tree, module, is_package):
     """Local module names one parsed file imports, module-level or nested.
 
@@ -145,14 +178,18 @@ def _closure(app_source):
         name, kind = pending.pop()
         path = _module_path(name)
         if path is None:
+            leaf = name.rsplit('.', 1)[1] if '.' in name else None
             parent = _module_path(name.rsplit('.', 1)[0]) if '.' in name else None
-            if kind == 'candidate' and parent is not None and parent.name != '__init__.py':
-                continue  # an attribute of a resolved module, not a file
+            if kind == 'candidate' and parent is not None:
+                if parent.name != '__init__.py':
+                    continue  # an attribute of a resolved module, not a file
+                if _defines(parent, leaf):
+                    continue  # declared in the package __init__, so not a module
             raise StageRefused(
                 'MISSING_IMPORT',
-                f'app.py reaches {name!r} but no file in jdewitt/ supplies it '
-                f'(looked for {PACKAGE}/{name.replace(".", "/")}.py and '
-                f'{PACKAGE}/{name.replace(".", "/")}/__init__.py)')
+                f'app.py reaches {name!r} but no file in {PACKAGE}/ supplies it '
+                f'(looked for {name.replace(".", "/")}.py and '
+                f'{name.replace(".", "/")}/__init__.py)')
         if path in seen:
             continue
         seen[path] = name
