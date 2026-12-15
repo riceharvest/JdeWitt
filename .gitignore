@@ -15,3 +15,5 @@ verification/vocab-remap/retention/*/server.log
 *.revert.npz
 verification/vocab-remap/embed-arm/*/server.log
 verification/vocab-remap/embed-arm/server.log
+verification/vocab-remap/stack-arm/*/server.log
+verification/vocab-remap/stack-arm/retention/*/server.log

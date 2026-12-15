@@ -1,0 +1,67 @@
+=== python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/off --remap off --max-tokens 512 --resume ===
+[off] 76 of 241 rows to decode (cap 512, build b1-4a3635c)
+[off] 10/76 rows  13902 tokens  183.4 tok/s  last=cap-counting-combinations-en-06 (148 tok, ok)
+[off] 20/76 rows  16522 tokens  75.8 tok/s  last=cap-code-palindrome-en-00 (329 tok, ok)
+[off] 30/76 rows  20624 tokens  46.0 tok/s  last=cap-code-run-length-en-00 (499 tok, ok)
+[off] 40/76 rows  24799 tokens  37.1 tok/s  last=cap-code-window-average-en-00 (445 tok, ok)
+[off] 50/76 rows  29071 tokens  30.8 tok/s  last=cap-code-range-product-en-00 (367 tok, ok)
+[off] 60/76 rows  33442 tokens  26.9 tok/s  last=cap-code-first-negative-en-00 (326 tok, ok)
+[off] 70/76 rows  37524 tokens  25.4 tok/s  last=cap-code-to-binary-en-00 (378 tok, ok)
+[off] 76/76 rows  40109 tokens  24.7 tok/s  last=cap-code-sum-positive-en-00 (424 tok, ok)
+{
+ "arm": "off",
+ "rows": 241,
+ "passed": 162,
+ "invalid": 11,
+ "seconds": 1623.881,
+ "complete": true
+}
+exit=0 python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/off --remap off --max-tokens 512 --resume
+=== python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/on --remap on --max-tokens 512 ===
+[on] 241 of 241 rows to decode (cap 512, build b1-4a3635c)
+[on] 10/241 rows  403 tokens  15.6 tok/s  last=cap-arith-times-en-09 (39 tok, ok)
+[on] 20/241 rows  747 tokens  17.2 tok/s  last=cap-arith-distributed-en-07 (26 tok, ok)
+[on] 30/241 rows  960 tokens  17.3 tok/s  last=cap-arith-exact-division-en-05 (8 tok, ok)
+[on] 40/241 rows  1062 tokens  17.0 tok/s  last=cap-pct-forward-en-03 (3 tok, ok)
+[on] 50/241 rows  1090 tokens  16.7 tok/s  last=cap-pct-reverse-en-01 (3 tok, ok)
+[on] 60/241 rows  1453 tokens  17.3 tok/s  last=cap-pct-reverse-en-11 (3 tok, ok)
+[on] 70/241 rows  1919 tokens  17.6 tok/s  last=cap-linear-solve-en-09 (46 tok, ok)
+[on] 80/241 rows  2582 tokens  14.4 tok/s  last=cap-geometry-rectangle-en-07 (72 tok, ok)
+[on] 90/241 rows  3358 tokens  11.9 tok/s  last=cap-geometry-triangle-en-05 (94 tok, ok)
+[on] 100/241 rows  4529 tokens  10.8 tok/s  last=cap-sequence-arithmetic-en-03 (142 tok, ok)
+[on] 110/241 rows  5711 tokens  10.2 tok/s  last=cap-number-theory-gcd-en-01 (2 tok, ok)
+[on] 120/241 rows  5888 tokens  10.1 tok/s  last=cap-number-theory-gcd-en-11 (2 tok, ok)
+[on] 130/241 rows  6779 tokens  9.9 tok/s  last=cap-number-theory-lcm-en-09 (238 tok, ok)
+[on] 140/241 rows  8133 tokens  9.6 tok/s  last=cap-fraction-sum-en-07 (141 tok, ok)
+[on] 150/241 rows  9341 tokens  9.4 tok/s  last=cap-pct-chain-cents-en-05 (133 tok, ok)
+[on] 160/241 rows  11054 tokens  9.2 tok/s  last=cap-rate-together-en-03 (229 tok, ok)
+[on] 170/241 rows  13145 tokens  9.1 tok/s  last=cap-counting-combinations-en-01 (73 tok, ok)
+[on] 180/241 rows  14699 tokens  9.0 tok/s  last=cap-counting-combinations-en-11 (135 tok, ok)
+[on] 190/241 rows  18507 tokens  8.6 tok/s  last=cap-code-digit-sum-en-00 (512 tok, truncated_or_error)
+[on] 200/241 rows  22794 tokens  8.4 tok/s  last=cap-code-prefix-max-en-00 (512 tok, truncated_or_error)
+[on] 210/241 rows  26913 tokens  8.2 tok/s  last=cap-code-longest-streak-en-00 (445 tok, ok)
+[on] 220/241 rows  31451 tokens  8.1 tok/s  last=cap-code-combinations-count-en-00 (512 tok, truncated_or_error)
+[on] 230/241 rows  35462 tokens  8.1 tok/s  last=cap-code-index-of-max-en-00 (386 tok, ok)
+[on] 240/241 rows  39666 tokens  8.0 tok/s  last=cap-code-max-absolute-en-00 (374 tok, ok)
+[on] 241/241 rows  40090 tokens  8.0 tok/s  last=cap-code-sum-positive-en-00 (424 tok, ok)
+{
+ "arm": "on",
+ "rows": 241,
+ "passed": 162,
+ "invalid": 11,
+ "seconds": 5018.484,
+ "complete": true
+}
+exit=0 python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/on --remap on --max-tokens 512
+=== python3 scripts/vocab_remap_retention.py report --off verification/vocab-remap/stack-arm/retention/off --on verification/vocab-remap/stack-arm/retention/on --out verification/vocab-remap/stack-arm/retention.json ===
+RETENTION FALSIFIER  suite verification/capability/capability-run-en.jsonl  rows 241  cap 512
+artifact q3-4b-heretic-q8.gguf  sha256 419a22047e56...
+
+arm asset  table jdewitt/assets/vocab-remap-denial.json sha256 978a88f733ec...
+  passed 162/241 (off 162/241)  invalid 11 (off 11)  median chars 242 (off 242)
+  paired both=162 lost=0 gained=0 both_fail=79  exact McNemar p=1  loss-rate 95% upper 0.01235
+  exposure 1/241 rows, 1/20 table entries fired
+  rule en-cannot: 1 events on 1 rows, 1 firing(s) on failing rows, collateral 0, recovered 0
+  verdict no_discordant_pairs: both arms pass and fail the same 241 rows (0 discordant pairs, McNemar p=1); this suite and decode found no capability difference. That is a measured absence on 241 rows, not a general no-loss claim
+exit=0 python3 scripts/vocab_remap_retention.py report --off verification/vocab-remap/stack-arm/retention/off --on verification/vocab-remap/stack-arm/retention/on --out verification/vocab-remap/stack-arm/retention.json
+CHAIN2 DONE
