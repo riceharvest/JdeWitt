@@ -122,6 +122,10 @@ LANE_TABLES = (
      'missing': None,
      'folded': 'ROUTING_RECORD_INVALID',
      'folded_source': 'VALIDATOR_CODES',
+     # Registered under the routing prefix by the CONSUMER, not the capture lane: the
+     # aggregator reports which way routing is missing as a per-row code, so the prefix is
+     # right and the lane's own table does not (and should not) list them.
+     'borrowed': ('ROUTING_EMPTY', 'ROUTING_MEASURED_FALSE'),
      'why': 'the capture lane declares its note and validator codes in its own table; the '
             'eighteen validator diagnostics are reported through one raiseable code'},
 )
@@ -266,7 +270,7 @@ def main():
     check.ok('registered_codes_have_a_meaning', not thin, thin=thin[:8],
              registered=len(EXPLAINER))
 
-    # ------------------------- every registered code is reachable through explain-error
+    # ------------------------- every registered code resolves through explain-error
     from jdewitt.errors import explain_error
     unreachable = []
     for code in sorted(EXPLAINER):
@@ -274,37 +278,54 @@ def main():
             explain_error(code)
         except Exception as error:  # pragma: no cover - the table is the lookup
             unreachable.append({'code': code, 'error': str(error)})
-    check.ok('registered_codes_are_reachable', not unreachable,
+    check.ok('registered_codes_resolve', not unreachable,
              unreachable=unreachable[:5], registered=len(EXPLAINER))
 
     # ------------------------------- every deferred class resolves its own code by name
+    # The class is the one `error_code()` has to recognise, and that class lives in THIS
+    # module (`jdewitt.errors`) — a lane may import it (reablate does) or may not (routing
+    # does not: its codes travel on the record). So the probe asks errors.py for the class,
+    # and reports whether the lane wires it as a FACT rather than a failure: "the lane has
+    # not raised it yet" is a state to see, not a defect for this gate to invent.
     from jdewitt import errors as errors_module
-    unresolved = []
+    unresolved, wiring = [], []
     for module_name, class_name in errors_module.LAZY_REFUSAL_CLASSES:
         try:
             module = __import__(f'jdewitt.{module_name}', fromlist=[class_name])
         except Exception:
+            wiring.append({'module': module_name, 'class': class_name, 'present': False})
             continue  # the lane is not on this branch; nothing to resolve
-        refusal = getattr(module, class_name, None)
+        wired = getattr(module, class_name, None) is not None
+        raises = len(re.findall(rf'raise\s+{class_name}\b',
+                                (ROOT / 'jdewitt' / f'{module_name}.py').read_text(errors='replace')))
+        wiring.append({'module': module_name, 'class': class_name, 'present': True,
+                       'policy': 'raised', 'raises': raises} if raises else
+                      {'module': module_name, 'class': class_name, 'present': True,
+                       'imports_the_class': wired, 'raises': 0})
+        # The class may be DEFINED in either place: reablate imports ours, expertmass defines
+        # its own, routing defines none (its codes travel on the record). What this gate
+        # demands is that error_code() maps an instance of whichever class the lane raises to
+        # that instance's own code — the alternative is INPUT_ERROR for a named condition.
+        refusal = getattr(module, class_name, None) or getattr(errors_module, class_name, None)
         if refusal is None:
             unresolved.append({'module': module_name, 'class': class_name,
-                               'why': 'the class error_code() looks for is gone'})
+                               'why': 'the class error_code() has to recognise is not defined '
+                                      'in jdewitt/errors.py, so every code it carries degrades '
+                                      'to INPUT_ERROR'})
             continue
-        sample = refusal('REGISTRY_PROBE_CODE', 'probe')
+        try:
+            sample = refusal('REGISTRY_PROBE_CODE', 'probe')
+        except Exception as error:
+            unresolved.append({'module': module_name, 'class': class_name,
+                               'why': f'the class cannot carry a code alone: {error}'})
+            continue
         got = error_code(sample)
         if got != 'REGISTRY_PROBE_CODE':
             unresolved.append({'module': module_name, 'class': class_name, 'got': got,
                                'why': 'error_code() did not return the class\' own code, so '
                                       'this class degrades to a generic code'})
-    for code, (module_name, _table) in FOLDED_INTO.items():
-        try:
-            module = __import__(f'jdewitt.{module_name}', fromlist=['x'])
-        except Exception:
-            continue
-        if not hasattr(module, code.replace('ROUTING_RECORD_INVALID', 'VALIDATOR_CODES')):
-            continue
     check.ok('deferred_classes_resolve', not unresolved, unresolved=unresolved[:5],
-             classes=len(errors_module.LAZY_REFUSAL_CLASSES))
+             classes=len(errors_module.LAZY_REFUSAL_CLASSES), wiring=wiring)
 
     # ------------------------- a lane's own table and this registry say the same thing
     drift, compared = [], []
@@ -333,6 +354,7 @@ def main():
         published = {code for code in EXPLAINER if code.startswith(lane['prefix'])}
         if lane.get('folded'):
             published = published - {lane['folded']}
+        published = published - set(lane.get('borrowed') or ())
         compared.append({'module': lane['module'], 'present': True,
                          'declared': len(declared), 'published': len(published)})
         if declared != published:
@@ -351,6 +373,60 @@ def main():
                               'why': 'a refusal must name the operand it wants, in the same '
                                      'words the lane uses'})
     check.ok('lane_tables_agree', not drift, compared=compared, drift=drift[:2])
+
+    # ------------------- a row may not call itself a refusal nothing raises
+    # `EXPLAINER` is read by `explain-error`, so the label on a row is a claim to the user.
+    # The routing lane splits its own table by `refusal` and, in this tree, raises nothing:
+    # its codes travel ON THE RECORD. So every ROUTING_ row must be labelled either
+    # "NOTE, not a failure" or "RAISE CONDITION (declared, not yet raised)", never plain
+    # "REFUSAL", unless the lane's source actually raises the class — in which case the
+    # reverse applies and the refusal rows are the ones the flag marks. Both sides are read
+    # from the tree, so the label cannot go stale in either direction.
+    mislabelled, raises = [], 0
+    routing_source = ROOT / 'jdewitt' / 'routing.py'
+    flags = {}
+    if routing_source.exists():
+        raises = len(re.findall(r'raise\s+RoutingRefused\b', routing_source.read_text(errors='replace')))
+        try:
+            routing_module = __import__('jdewitt.routing', fromlist=['NOTE_MEANINGS'])
+            flags = {code: bool(row.get('refusal')) for code, row in
+                     (getattr(routing_module, 'NOTE_MEANINGS', {}) or {}).items()}
+        except Exception:
+            flags = {}
+    for code in sorted(code for code in EXPLAINER if code.startswith('ROUTING_')):
+        meaning = str(EXPLAINER[code].get('meaning') or '')
+        labelled_note = meaning.startswith('NOTE')
+        labelled_condition = meaning.startswith('RAISE CONDITION')
+        labelled_refusal = meaning.startswith('REFUSAL') and not labelled_condition
+        refusal_flag = flags.get(code)  # None when the lane is absent or folds this code
+        if labelled_refusal and raises == 0:
+            mislabelled.append({'code': code, 'label': 'REFUSAL',
+                                'why': 'no module in this tree raises RoutingRefused, so the '
+                                       'label promises a catchable refusal that does not exist'})
+        elif labelled_condition and raises and refusal_flag is False:
+            mislabelled.append({'code': code, 'label': 'RAISE CONDITION',
+                                'why': 'the lane now raises, and its own table marks this code '
+                                       'refusal=false: it is still a note'})
+        elif labelled_refusal and raises and refusal_flag is False:
+            mislabelled.append({'code': code, 'label': 'REFUSAL',
+                                'why': 'the lane declares refusal=false for this code, so it '
+                                       'never refuses a read'})
+        elif refusal_flag is True and labelled_note:
+            mislabelled.append({'code': code, 'label': 'NOTE',
+                                'why': 'the lane declares refusal=true for this code'})
+        elif refusal_flag is False and labelled_condition:
+            mislabelled.append({'code': code, 'label': 'RAISE CONDITION',
+                                'why': 'the lane declares refusal=false for this code'})
+        elif not (labelled_note or labelled_condition or labelled_refusal):
+            mislabelled.append({'code': code, 'label': meaning[:24] or '<empty>',
+                                'why': 'a ROUTING_ row must open with NOTE or RAISE CONDITION '
+                                       '(or REFUSAL once the lane raises)'})
+    check.ok('labels_match_the_lane', not mislabelled, mislabelled=mislabelled[:5],
+             raises_in_lane=raises, lane_refusal_flags=len(flags),
+             labelled_conditions=sum(1 for code in EXPLAINER if code.startswith('ROUTING_')
+                                     and str(EXPLAINER[code].get('meaning', '')).startswith('RAISE')),
+             labelled_notes=sum(1 for code in EXPLAINER if code.startswith('ROUTING_')
+                                and str(EXPLAINER[code].get('meaning', '')).startswith('NOTE')))
 
     report = check.report()
     report['registry'] = {'codes': len(EXPLAINER), 'literals_claimed': len(claims),

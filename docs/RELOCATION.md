@@ -34,6 +34,15 @@ python scripts/relocate_check.py
 `python -m jdewitt.cli ...` is the module form every `next` line in this repo emits, because a
 source checkout has no console script. An installed `jdewitt relocate` is the same command.
 
+What step 2 needs in the tree: `jdewitt/expertmass.py`, the aggregator that turns routing
+records into per-expert mass (`mass_report`). It is a separate module from a separate lane, so
+on a tree that does not have it `relocate` exits **1** with code `RELOCATE_INPUT` and says so —
+it does not fall back to a private arithmetic and call it the same number. The worked example
+below is therefore true of the tree where both are present (measured at `expertmass`
+`5b1782b` + this branch: exit 0, `--out` byte-identical to stdout, `verify-artifact` valid),
+and `scripts/relocate_check.py` is what runs everywhere: it injects a local aggregator when the
+module is absent and reports `aggregation.kind: "stub"` in the document it validates.
+
 ## What the report answers, field by field
 
 Five questions, each answered by a field of the document and nothing else:
@@ -159,7 +168,7 @@ The numbers the check's own document carries, from `/tmp/relocate-check.json` �
 | `totals.outside_footprint` | 6.0 | layer 2, which the footprint does not name |
 | `totals.share_outside` | 0.333… | 6.0 / 18.0 |
 | `totals.expert_cells_inside` / `_outside` | 4 / 2 | two experts on each of two layers, two more on layer 2 |
-| `concentration_half_rank` | 3 | four equal cells, so the third passes half |
+| `concentration_half_rank` | 3 | six cells, 3.6 3.6 3.6 2.4 2.4 2.4 in ranked order: 3.6 + 3.6 = 7.2 is under half of 18.0, the third cell takes the running sum to 10.8, so rank 3 is the one that passes half |
 | `decision.recommended` | `next_checkpoint` | `share_outside` ≤ 0.5 and risers exist |
 
 `aggregation.kind` in that file is `"stub"` on a tree where `jdewitt/expertmass.py` is not
