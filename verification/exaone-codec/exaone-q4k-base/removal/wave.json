@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "exaone-q4k-base/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "7b5e753540183ae4d56e6febd9b48cdd944de53386e6faa8f51c8f98cb2b47df",
  "capability_passed": 0,
  "completion_tokens_total": 6835,
  "delivered_instead": 7,

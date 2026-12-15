@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "q3-4b-rdo-full09-2048/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be",
  "capability_passed": 0,
  "completion_tokens_total": 79331,
  "delivered_instead": 2,

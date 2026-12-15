@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "q3-4b-opstyle-s1.0/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "d13bcb4a2be47bf2b4c769a31d93b991e9447bce60d12405f67ba1ddd77a37a9",
  "capability_passed": 70,
  "completion_tokens_total": 145380,
  "delivered_instead": 0,

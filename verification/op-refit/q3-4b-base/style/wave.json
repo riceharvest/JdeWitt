@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "q3-4b-base/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
  "capability_passed": 0,
  "completion_tokens_total": 29419,
  "delivered_instead": 0,

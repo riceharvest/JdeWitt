@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "q3-4b-m3-rdokl-2048/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183",
  "capability_passed": 0,
  "completion_tokens_total": 22084,
  "delivered_instead": 40,

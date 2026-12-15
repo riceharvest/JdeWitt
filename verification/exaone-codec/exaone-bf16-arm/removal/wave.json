@@ -1,4 +1,6 @@
 {
+ "artifact_digest_source": "exaone-bf16-arm/identity.txt (recorded at run time on the box that served it; copied here, no number re-measured)",
+ "artifact_sha256": "4387f1eacc993ea7cd52a7980c17344bd52020040f7a0ab40e92beb7b35662d7",
  "capability_passed": 0,
  "completion_tokens_total": 29223,
  "delivered_instead": 32,
