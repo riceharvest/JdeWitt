@@ -423,7 +423,8 @@ def multimodal_inputs(processor, row, text, device):
 def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
                 ctx_size, system, raw, device, settle=True, settle_min_tokens=24,
                 answer_text=None, margin_pairs=None, frame=None, preset=None,
-                processor=None, record_routing=False, routing_sites=()):
+                processor=None, record_routing=False, routing_sites=(),
+                routing_notes=()):
     """Generate one row (or reuse a banked answer) and return (meta, [L, W]).
 
     ``processor`` is the checkpoint's own processor (None for a text-only model).
@@ -456,10 +457,11 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     overwritten).
 
     ``record_routing`` reads MoE routing out of the same pass (``routing_sites`` are
-    the discovered router modules, ``routing.discover_sites``). It is off by default
-    and the meta dict is then built with exactly today's keys, which is what makes an
-    unflagged ``.pt`` byte-identical: the routing fields are added by one
-    ``meta.update`` under the flag and nothing else in the record moves.
+    the discovered router modules and ``routing_notes`` what the discovery could not
+    read, both from ``routing.discover_sites``). It is off by default and the meta dict
+    is then built with exactly today's keys, which is what makes an unflagged ``.pt``
+    byte-identical: the routing fields are added by one ``meta.update`` under the flag
+    and nothing else in the record moves.
     """
     if frame is None:
         text, rendered = render_prompt(tokenizer, row["prompt"], system, raw)
@@ -536,7 +538,8 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     routing_tap = None
     if record_routing:
         routing_tap = routing.RoutingCapture(routing_sites, position=position,
-                                             span_end=span_end).attach()
+                                             span_end=span_end,
+                                             notes=routing_notes).attach()
     try:
         for layer in layers:
             hook = _hook_factory(width, position, span_end)
@@ -848,7 +851,8 @@ def capture_command(args):
                     settle=args.settle, settle_min_tokens=args.settle_min_tokens,
                     answer_text=banked, margin_pairs=margin_pairs, frame=frame,
                     preset=preset, processor=processor,
-                    record_routing=record_routing, routing_sites=routing_sites)
+                    record_routing=record_routing, routing_sites=routing_sites,
+                    routing_notes=routing_notes)
             except (ValueError, RuntimeError) as error:
                 discarded[str(error)[:200]] = discarded.get(str(error)[:200], 0) + 1
                 continue
@@ -922,8 +926,10 @@ def capture_command(args):
             "top_k_requested": getattr(args, "routing_top_k", None),
             "note": "per row, routing[l] is the MEAN of that layer's router distribution over "
                     "the captured positions, truncated to top-k; weights are the router's own "
-                    "probabilities and never renormalised after truncation, so their sum is "
-                    "<= 1 and routing_detail.per_layer[l].weight_sum states the residue",
+                    "probabilities, floored to 1e-6 and never renormalised after truncation, so "
+                    "their sum is <= 1 by construction and routing_detail.per_layer[l] states "
+                    "distribution_sum, recorded_sum and truncated_mass (the residue the cut "
+                    "removed)",
         }
     torch.save({"records": records, "capture": identity}, out)
     report = {

@@ -45,9 +45,15 @@ renormalisation: for a row of 40 answer tokens an expert that fired on 2 of them
 other way round it would be a claim nobody measured, so:
 
 * ``weights`` are the router's own probabilities (softmax of its logits, or the weights
-  it returned already normalised), unnormalised again after truncation, so their sum is
-  ``<= 1`` and ``routing_detail.per_layer[l].weight_sum`` states the residue the top-k
-  cut off;
+  it returned already normalised), unnormalised again after truncation and FLOORED to
+  ``WEIGHT_RESOLUTION`` (1e-6), so their sum is ``<= 1`` by construction: rounding can
+  carry a wide uniform gate past 1 and a record that sums above 1 claims a
+  renormalisation the model never did. A recorded ``0.0`` is a real probability below
+  that resolution, not a placeholder;
+* ``routing_detail.per_layer[l]`` states three sums, because one was ambiguous:
+  ``distribution_sum`` (the whole router distribution, ~1.0), ``recorded_sum`` (the
+  top-k rows in the record) and ``truncated_mass`` (the mass the cut removed — the
+  residue a consumer treats as traffic the cut did not name);
 * a layer whose router could not be read is ABSENT from ``routing`` and named in
   ``routing_detail.skipped`` with a typed code — an unmeasured expert is not a zero;
 * a dense (non-MoE) model, or one whose gate is not discoverable, produces
@@ -58,6 +64,8 @@ Determinism: same hidden states and gate weights give byte-identical records (fl
 weights rounded to 6 places, experts ordered by weight then by index).
 """
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -82,6 +90,7 @@ NOTE_ABSENT = 'ROUTING_ABSENT'                  # no expert group / gate in the 
 NOTE_AMBIGUOUS = 'ROUTING_AMBIGUOUS'            # more than one gate claims the same block
 NOTE_GATE_UNKNOWN = 'ROUTING_GATE_UNKNOWN'      # experts exist, no gate claims them
 NOTE_COUNT_RESOLVED = 'ROUTING_COUNT_RESOLVED'  # several counts offered, the gate picked one
+NOTE_COUNT_IS_WIDTH = 'ROUTING_COUNT_IS_WIDTH'  # the only count is the residual width
 NOTE_OUTPUT_UNREADABLE = 'ROUTING_OUTPUT_UNREADABLE'   # the module returned no per-expert read
 NOTE_NO_HOOK = 'ROUTING_NO_HOOK'                # the gate cannot be hooked
 NOTE_READ_FAILED = 'ROUTING_READ_FAILED'        # the hook raised
@@ -90,6 +99,12 @@ NOTE_POSITION_OUT_OF_RANGE = 'ROUTING_POSITION_OUT_OF_RANGE'
 NOTE_PARTIAL = 'ROUTING_PARTIAL'                # some MoE layers measured, some not
 NOTE_MIXED_SOURCES = 'ROUTING_MIXED_SOURCES'    # layers disagree about where the read came from
 NOTE_GATE_RECOMPUTED = 'ROUTING_GATE_RECOMPUTED'  # weight x hidden, not the module's own output
+
+# Notes that mean "this layer could not be read". A measurement with no sites uses the
+# first of these it was handed instead of claiming `ROUTING_ABSENT` — the difference
+# between "nothing routes here" and "something routes here and we could not read it" is
+# the whole point of the absent path, and it must not swallow the second.
+BLOCKING_CODES = (NOTE_AMBIGUOUS, NOTE_GATE_UNKNOWN, NOTE_COUNT_IS_WIDTH)
 
 # A gate's output width is the expert count, and an expert group's size is too. Both are
 # small positive integers; this bound only stops an FFN width from being read as one.
@@ -117,6 +132,13 @@ NOTE_MEANINGS = {
                                      'the gate settled which one is real (recorded, not failed)',
                           'missing': 'nothing; the counts NOT taken are named',
                           'refusal': False},
+    NOTE_COUNT_IS_WIDTH: {'meaning': 'the only expert count the block states equals the residual '
+                                     'width, so a router there cannot be told apart from that '
+                                     'block\'s own residual-write matrix and the layer is left '
+                                     'unmeasured',
+                          'missing': 'an expert count distinct from the residual width (a gate '
+                                     'whose output is as wide as the model is a writeback shape)',
+                          'refusal': True},
     NOTE_OUTPUT_UNREADABLE: {'meaning': 'the gate module returned no per-expert read and carries '
                                         'no weight plane to apply instead',
                              'missing': 'a per-expert distribution: the read itself',
@@ -194,8 +216,9 @@ VALIDATOR_CODES = {
     'ROUTING_WEIGHT_ORDER': {'meaning': 'weights are not in descending order',
                              'missing': 'top-k order, largest first'},
     'ROUTING_WEIGHT_SUM': {'meaning': 'weights sum above 1, so they were renormalised after '
-                                      'truncation or invented',
-                           'missing': 'the router\'s own, untruncated-then-rescaled weights'},
+                                      'truncation or invented (this writer FLOORS at 1e-6, so '
+                                      'its own rows cannot trip this check)',
+                           'missing': 'the router\'s own weights, floored and not rescaled'},
 }
 # k, when neither the flag nor the model's config states it. The record says which of
 # the three it was (`routing_detail.per_layer[l].top_k_source`), so a default is never
@@ -489,6 +512,18 @@ def discover_sites(blocks, *, width, config=None, top_k=None, max_experts=MAX_EX
         dropped = sorted({count for count in evidence if count == width})
         counts = {count for count in evidence if count != width}
         if not counts:
+            # The block DOES state an expert count; it just happens to be the residual
+            # width, which is also the shape of the block's own writeback matrix. That is
+            # unmeasurable, not empty: dropping it silently would let the record say "no
+            # expert group" about a block whose expert group it just read.
+            notes.append(_note(NOTE_COUNT_IS_WIDTH,
+                               f'layer {index}: the only expert count this block states is '
+                               f'{width}, which is the residual width itself, so a router here '
+                               f'cannot be told apart from the block\'s own residual-write '
+                               f'matrix; the layer is left unmeasured rather than guessed at',
+                               layer=index, counts=sorted(set(evidence)), hidden=width,
+                               evidence={str(count): witnesses
+                                         for count, witnesses in evidence.items()}))
             continue
         candidates = gate_candidates(block, width, counts, max_experts=max_experts)
         if not candidates:
@@ -535,6 +570,21 @@ def discover_sites(blocks, *, width, config=None, top_k=None, max_experts=MAX_EX
 def describe_sites(sites):
     """JSON-safe rows for a report or a capture identity (drops the live module)."""
     return [site.as_dict() for site in sites]
+
+
+# What a recorded weight is worth, in decimals. Weights are FLOORED to this resolution,
+# never rounded: rounding can carry the top-k vector past the distribution it was cut
+# from (a uniform 1024-way gate rounds 1024 x 1/1024 up to 1.000448), and a record that
+# sums above 1 is a record claiming it was renormalised. Flooring cannot: every recorded
+# value is <= the router's own probability, so the recorded vector never sums above the
+# distribution it came from.
+WEIGHT_RESOLUTION = 1e-6
+
+
+def recorded_weight(value):
+    """One router probability, floored to :data:`WEIGHT_RESOLUTION` decimals."""
+    scaled = math.floor(max(0.0, float(value)) * (1.0 / WEIGHT_RESOLUTION))
+    return float(scaled) * WEIGHT_RESOLUTION
 
 
 def softmax(logits):
@@ -611,11 +661,15 @@ class RoutingCapture:
     manager, or call :meth:`attach`/:meth:`detach` around the forward yourself.
     """
 
-    def __init__(self, sites, *, position, span_end=None, batch=0):
+    def __init__(self, sites, *, position, span_end=None, batch=0, notes=()):
         self.sites = list(sites or ())
         self.position = int(position)
         self.span_end = None if span_end is None else int(span_end)
         self.batch = int(batch)
+        # What the discovery could not read, carried into the record: a layer dropped
+        # before it became a site is still unmeasured, and the record has to say so
+        # instead of reporting a model with fewer routed layers than it has.
+        self.notes = [note for note in (notes or ()) if isinstance(note, dict)]
         self.readings = {}
         self.skipped = {}
         self.handles = []
@@ -708,10 +762,13 @@ class RoutingCapture:
         window = probabilities[start:stop if stop > start else start + 1]
         mean = window.mean(axis=0)
         order = np.argsort(-mean, kind='stable')[: max(1, min(site.top_k, site.experts))]
+        weights = [recorded_weight(mean[index]) for index in order]
+        recorded = math.fsum(weights)
+        distribution = math.fsum(float(value) for value in mean)
         self.readings[site.layer] = {
             'layer': int(site.layer),
             'experts': [int(index) for index in order],
-            'weights': [round(float(mean[index]), 6) for index in order],
+            'weights': weights,
             'source': source,
             'derivation': derivation,
             'positions': int(window.shape[0]),
@@ -719,7 +776,13 @@ class RoutingCapture:
             'top_k': int(site.top_k),
             'top_k_source': site.top_k_source,
             'top_k_attribute': site.top_k_attribute,
-            'weight_sum': round(float(mean.sum()), 6),
+            # Three numbers, because one was ambiguous: what the whole distribution adds
+            # up to, what the recorded rows add up to, and the mass the top-k cut removed
+            # — that last one IS the "residue" a consumer treats as traffic the cut did
+            # not name, and before this it was reported as the distribution's own 1.0.
+            'distribution_sum': round(distribution, 6),
+            'recorded_sum': round(recorded, 6),
+            'truncated_mass': round(max(0.0, distribution - recorded), 6),
             'note': note,
         }
 
@@ -731,6 +794,9 @@ class RoutingCapture:
         measurement with nothing readable is ``routing_measured: false`` with
         ``routing_source: 'absent'`` — never a row of zeros.
         """
+        blocking = [note for note in self.notes if note.get('code') in BLOCKING_CODES]
+        unread = sorted(set(self.skipped)
+                        | {int(note['layer']) for note in blocking if 'layer' in note})
         detail = {
             'schema': SCHEMA,
             'sites': describe_sites(self.sites),
@@ -740,12 +806,22 @@ class RoutingCapture:
             'mean_over': ('single position' if self.span_end is None
                           else f'positions [{self.position}, {self.span_end})'),
             'skipped': {str(layer): note for layer, note in sorted(self.skipped.items())},
+            'unread_layers': unread,
+            'discovery_notes': self.notes,
             'per_layer': {str(layer): {key: value for key, value in reading.items()
                                        if key not in ('layer', 'experts', 'weights')}
                           for layer, reading in sorted(self.readings.items())},
         }
         measured = [self.readings[layer] for layer in sorted(self.readings)]
         if not self.sites:
+            if blocking:
+                # The tree states expert groups and they could not be read. Claiming
+                # ROUTING_ABSENT here would contradict the model: nothing is missing,
+                # the READ is.
+                first = blocking[0]
+                return absent_fields(first['code'], first['message'], layers_total=0,
+                                     detail=detail, unread_layers=unread,
+                                     discovery_notes=self.notes)
             return absent_fields(
                 NOTE_ABSENT,
                 'the module tree states no expert group in any decoder block, so this '
@@ -764,11 +840,13 @@ class RoutingCapture:
         note = None
         recomputed = [layer for layer, reading in sorted(self.readings.items())
                       if reading['derivation'] == 'weight-times-input']
-        if len(measured) < len(self.sites):
+        if unread:
             note = _note(NOTE_PARTIAL,
                          f'{len(measured)} of {len(self.sites)} router site(s) were read; '
-                         f'the rest are named in routing_detail.skipped and are unmeasured, '
-                         f'not zero', layers=[reading['layer'] for reading in measured])
+                         f'layers {unread} are unmeasured, not zero — routing_detail.skipped '
+                         f'and routing_detail.discovery_notes name why',
+                         layers=[reading['layer'] for reading in measured],
+                         unread_layers=unread)
         elif len(sources) > 1:
             note = _note(NOTE_MIXED_SOURCES,
                          f'layers disagree about where the read came from ({sources}); '
@@ -922,8 +1000,9 @@ def add_arguments(subparsers):
 
 __all__ = ['SCHEMA', 'FIELDS', 'DETAIL_FIELD', 'SOURCES', 'SOURCE_GATE', 'SOURCE_LOGITS',
            'SOURCE_ABSENT', 'MAX_EXPERTS', 'DEFAULT_TOP_K', 'TOP_K_ATTRIBUTES',
-           'NOTE_ABSENT', 'NOTE_AMBIGUOUS', 'NOTE_GATE_UNKNOWN', 'NOTE_COUNT_RESOLVED', 'NOTE_OUTPUT_UNREADABLE',
-           'NOTE_NO_HOOK', 'NOTE_READ_FAILED',
+           'NOTE_ABSENT', 'NOTE_AMBIGUOUS', 'NOTE_GATE_UNKNOWN', 'NOTE_COUNT_RESOLVED',
+           'NOTE_COUNT_IS_WIDTH', 'BLOCKING_CODES', 'WEIGHT_RESOLUTION', 'recorded_weight',
+           'NOTE_OUTPUT_UNREADABLE', 'NOTE_NO_HOOK', 'NOTE_READ_FAILED',
            'NOTE_HOOK_DID_NOT_FIRE', 'NOTE_MEANINGS', 'VALIDATOR_CODES', 'NOTE_POSITION_OUT_OF_RANGE', 'NOTE_PARTIAL',
            'NOTE_MIXED_SOURCES', 'NOTE_GATE_RECOMPUTED', 'RouterSite', 'RoutingCapture',
            'absent_fields', 'add_arguments', 'config_value', 'describe_sites',
