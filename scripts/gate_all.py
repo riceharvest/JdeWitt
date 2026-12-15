@@ -194,6 +194,16 @@ GATES = (
         'why': 'one implementation of the count rule; restating a total in prose fails here',
     },
     {
+        'name': 'capability_matrix',
+        'cmd': ('{py}', 'scripts/capability_matrix_check.py', '--check', '--json'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the committed matrix and page equal what this tree generates',
+                   1: 'a row is stale, a verb is unclassified, or the page lags the JSON'},
+        'why': 'the artifact an agent reads instead of the source: a new verb, a changed help '
+               'string or a hand-edited row is invisible to every other gate here, and an '
+               'agent that cannot enumerate the surface cannot use it',
+    },
+    {
         'name': 'architecture_config_audit',
         'cmd': ('{py}', 'scripts/architecture_config_audit.py'),
         'group': _CORE, 'fast': True, 'green': 0,

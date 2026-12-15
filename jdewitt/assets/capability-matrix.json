@@ -68,6 +68,11 @@
    "question": "Write the edited artifact."
   },
   {
+   "covers": "steering applied at the runtime or at a container the runtime reads: the arm is resolved, served or handed on, and no artifact in this tree is rewritten",
+   "id": "runtime",
+   "question": "Can this edit run without writing a byte?"
+  },
+  {
    "covers": "boards, judges, screens, benchmark harnesses and the reports over saved readings",
    "id": "measure",
    "question": "What did the edit actually do?"
@@ -699,7 +704,7 @@
    "id": "cmd:verify-read",
    "intent": "decide",
    "lab": false,
-   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -1067,11 +1072,14 @@
    "command": "python -m jdewitt.cli direction-export",
    "dispatch": "branch",
    "documented_in": [
-    "docs/SPACE-ROADMAP.md"
+    "docs/GLP.md",
+    "docs/SPACE-ROADMAP.md",
+    "docs/competitor-methods.md"
    ],
    "evidence": [
     "jdewitt commands (live parser)",
     "jdewitt/agent.py",
+    "docs/GLP.md",
     "docs/SPACE-ROADMAP.md"
    ],
    "handler_modules": [
@@ -1129,6 +1137,7 @@
     "docs/BACKEND.md",
     "docs/DIRECTIONS.md",
     "docs/GGUF-SEARCH.md",
+    "docs/GLP.md",
     "docs/PATCHING.md",
     "docs/PHASE3-INTEGRATION.md",
     "docs/PROCESS_STATUS.md",
@@ -1780,6 +1789,43 @@
    "artifact_out": [
     "axes"
    ],
+   "command": "python -m jdewitt.cli glp",
+   "documented_in": [
+    "docs/GLP.md"
+   ],
+   "entrypoint": "glp emit|apply|bake",
+   "evidence": [
+    "jdewitt.methods.method_catalog()",
+    "verification/p6-method-lab/report.json",
+    "sources: https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md",
+    "entrypoint: cmd:glp",
+    "docs/GLP.md"
+   ],
+   "id": "method:glp",
+   "intent": "direction",
+   "lab": false,
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "glp",
+   "needs": [
+    "extra:fit"
+   ],
+   "operates_on": [
+    "plan"
+   ],
+   "status": "runtime",
+   "summary": "A portable container (GGUF: a `glp.*` metadata namespace plus one F32 `direction.N` per layer) and ONE operator, `h <- h - alpha (h . d_hat) d_hat`, applied at a hook point the container declares ...",
+   "surface": "method",
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
+  },
+  {
+   "artifact_in": [
+    "records"
+   ],
+   "artifact_out": [
+    "axes"
+   ],
    "command": "python -m jdewitt.cli run",
    "documented_in": [
     "docs/METHOD-PARITY.md",
@@ -2299,6 +2345,35 @@
    "usable_now": true,
    "uses_missing": [],
    "verified": false
+  },
+  {
+   "artifact_in": [
+    "gguf",
+    "records"
+   ],
+   "artifact_out": [
+    "report"
+   ],
+   "command": "python scripts/glp_check.py",
+   "documented_in": [],
+   "evidence": [
+    "scripts/glp_check.py",
+    "jdewitt.methods.method_catalog()"
+   ],
+   "id": "script:scripts/glp_check.py",
+   "intent": "direction",
+   "lab": true,
+   "limitation": "script only: no jdewitt verb drives it, so nothing under `jdewitt commands` mentions it and no schema gates what it prints",
+   "needs": [
+    "script:scripts/glp_check.py"
+   ],
+   "operates_on": [
+    "weights"
+   ],
+   "summary": "Check script for GLP as a selectable method (no model, no GPU, no download).",
+   "surface": "script",
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -3594,7 +3669,8 @@
     "docs/WRITEBACK-APPLY-FOOTPRINT.md",
     "docs/WRITEBACK-DISCOVERY.md",
     "docs/WRITEBACK-RESIDUAL-TOPOLOGY.md",
-    "docs/WRITEBACK-SPLIT-AND-MTP.md"
+    "docs/WRITEBACK-SPLIT-AND-MTP.md",
+    "docs/competitor-methods.md"
    ],
    "evidence": [
     "jdewitt commands (live parser)",
@@ -4131,7 +4207,9 @@
    "documented_in": [
     "README.md",
     "docs/CPU-QUEUE.md",
-    "docs/ROUTE-GUIDE.md"
+    "docs/GLP.md",
+    "docs/ROUTE-GUIDE.md",
+    "docs/competitor-methods.md"
    ],
    "evidence": [
     "jdewitt commands (live parser)",
@@ -4183,8 +4261,10 @@
     "docs/CPU-QUEUE.md",
     "docs/CPU-VERIFY.md",
     "docs/GGUF-NATIVE.md",
+    "docs/GLP.md",
     "docs/PLAN-NEXT.md",
-    "docs/SPACE-ROADMAP.md"
+    "docs/SPACE-ROADMAP.md",
+    "docs/competitor-methods.md"
    ],
    "evidence": [
     "jdewitt commands (live parser)",
@@ -4617,6 +4697,7 @@
     "docs/AGENT-FIRST.md",
     "docs/BENCH.md",
     "docs/COMPETITOR-PARITY.md",
+    "docs/GLP.md",
     "docs/PHASE3-INTEGRATION.md",
     "docs/REASONING-ON.md",
     "docs/ROUTE-GUIDE.md",
@@ -4778,73 +4859,6 @@
    ],
    "schema_enforced": true,
    "summary": "Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a ...",
-   "surface": "cli",
-   "usable_now": true,
-   "uses_missing": []
-  },
-  {
-   "artifact_in": [
-    "corpus",
-    "hf-checkpoint",
-    "report"
-   ],
-   "artifact_out": [
-    "report",
-    "run-dir"
-   ],
-   "command": "python -m jdewitt.cli serve-hf",
-   "dispatch": "branch",
-   "documented_in": [
-    "RUNTIME-CONDITIONAL.md",
-    "docs/COMPETITIVE-AUDIT-2026-12.md",
-    "docs/COMPETITIVE-STATUS.md",
-    "docs/EVIDENCE-CLAIMS.md",
-    "docs/GATED-ADAPTER.md",
-    "docs/RUNNING-ROADMAP.md"
-   ],
-   "evidence": [
-    "jdewitt commands (live parser)",
-    "jdewitt/serve_hf.py",
-    "jdewitt/serve_hf_args.py",
-    "RUNTIME-CONDITIONAL.md",
-    "docs/COMPETITIVE-AUDIT-2026-12.md"
-   ],
-   "handler_modules": [
-    "serve_hf",
-    "serve_hf_args"
-   ],
-   "id": "cmd:serve-hf",
-   "intent": "edit",
-   "lab": false,
-   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
-   "needs": [
-    "extra:fit"
-   ],
-   "needs_when_path_taken": [
-    "module:torch",
-    "module:transformers"
-   ],
-   "operates_on": [
-    "container",
-    "corpus",
-    "report",
-    "run-dir"
-   ],
-   "path_flags": [
-    "controls",
-    "fit",
-    "fit_harmful",
-    "fit_harmless",
-    "fit_out",
-    "out",
-    "prompts"
-   ],
-   "required_flags": [
-    "--out",
-    "model"
-   ],
-   "schema_enforced": false,
-   "summary": "Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...",
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
@@ -5236,6 +5250,152 @@
   },
   {
    "artifact_in": [
+    "axes",
+    "corpus",
+    "direction-container",
+    "gguf",
+    "hf-checkpoint",
+    "records"
+   ],
+   "artifact_out": [
+    "direction-container"
+   ],
+   "command": "python -m jdewitt.cli glp",
+   "dispatch": "branch",
+   "documented_in": [
+    "docs/GLP.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/glp.py",
+    "docs/GLP.md"
+   ],
+   "handler_modules": [
+    "glp"
+   ],
+   "id": "cmd:glp",
+   "intent": "runtime",
+   "lab": false,
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
+   "needs": [
+    "extra:fit"
+   ],
+   "needs_when_path_taken": [],
+   "operates_on": [
+    "container",
+    "corpus",
+    "plan",
+    "weights"
+   ],
+   "path_flags": [
+    "applied",
+    "artifact",
+    "axis",
+    "base",
+    "controls",
+    "deltas",
+    "glp",
+    "out",
+    "prompts",
+    "records"
+   ],
+   "required_flags": [
+    "verb"
+   ],
+   "schema_enforced": true,
+   "subcommand_intents": [
+    {
+     "intent": "runtime",
+     "verb": "apply"
+    },
+    {
+     "intent": "edit",
+     "verb": "bake"
+    },
+    {
+     "intent": "direction",
+     "verb": "emit"
+    }
+   ],
+   "summary": "GLP, as a SELECTABLE method: a portable container of per-layer directions plus the operator they are meant for (h <- h - alpha (h . d_hat) d_hat at a declared hook point, glp.mode=\"project\"). emit ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
+   "artifact_in": [
+    "corpus",
+    "direction-container",
+    "hf-checkpoint",
+    "report"
+   ],
+   "artifact_out": [
+    "report",
+    "run-dir"
+   ],
+   "command": "python -m jdewitt.cli serve-hf",
+   "dispatch": "branch",
+   "documented_in": [
+    "RUNTIME-CONDITIONAL.md",
+    "docs/COMPETITIVE-AUDIT-2026-12.md",
+    "docs/COMPETITIVE-STATUS.md",
+    "docs/EVIDENCE-CLAIMS.md",
+    "docs/GATED-ADAPTER.md",
+    "docs/GLP.md",
+    "docs/RUNNING-ROADMAP.md",
+    "docs/competitor-methods.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/serve_hf.py",
+    "jdewitt/serve_hf_args.py",
+    "RUNTIME-CONDITIONAL.md",
+    "docs/COMPETITIVE-AUDIT-2026-12.md"
+   ],
+   "handler_modules": [
+    "serve_hf",
+    "serve_hf_args"
+   ],
+   "id": "cmd:serve-hf",
+   "intent": "runtime",
+   "lab": false,
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
+   "needs": [
+    "extra:fit"
+   ],
+   "needs_when_path_taken": [
+    "module:torch",
+    "module:transformers"
+   ],
+   "operates_on": [
+    "container",
+    "corpus",
+    "plan",
+    "report",
+    "run-dir"
+   ],
+   "path_flags": [
+    "controls",
+    "fit",
+    "fit_harmful",
+    "fit_harmless",
+    "fit_out",
+    "glp",
+    "out",
+    "prompts"
+   ],
+   "required_flags": [
+    "--out",
+    "model"
+   ],
+   "schema_enforced": false,
+   "summary": "Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
+   "artifact_in": [
     "external-binary",
     "gguf"
    ],
@@ -5401,6 +5561,7 @@
     "docs/ABLAGENT.md",
     "docs/AGENT-FIRST.md",
     "docs/CPU-VERIFY.md",
+    "docs/GLP.md",
     "docs/PLAN-NEXT.md",
     "docs/RDO-OPTIMISER.md",
     "docs/REABLATE.md",
@@ -8812,7 +8973,7 @@
    "id": "cmd:architectures",
    "intent": "self",
    "lab": false,
-   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -8959,7 +9120,7 @@
    "id": "cmd:method",
    "intent": "self",
    "lab": true,
-   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [
     "module:methodparity",
@@ -9001,11 +9162,13 @@
    "documented_in": [
     "README.md",
     "docs/AGENT-FIRST.md",
+    "docs/GLP.md",
     "docs/METHOD-PARITY.md",
     "docs/PHASE3-INTEGRATION.md",
     "docs/PROCESS_STATUS.md",
     "docs/ROUTE-GUIDE.md",
     "docs/agent-and-methods.md",
+    "docs/competitor-methods.md",
     "docs/edit-surface.md"
    ],
    "evidence": [
@@ -9025,7 +9188,7 @@
    "id": "cmd:methods",
    "intent": "self",
    "lab": false,
-   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [
     "module:methodparity",
@@ -9101,40 +9264,41 @@
  "summary": {
   "buried": {
    "behind_a_binary": 15,
-   "behind_an_extra": 22,
-   "lab_only": 7,
+   "behind_an_extra": 24,
+   "lab_only": 8,
    "no_dispatch_branch": 1,
-   "not_documented": 27,
-   "script_only": 1
+   "not_documented": 28,
+   "script_only": 2
   },
   "by_intent": {
    "compare": 10,
    "decide": 14,
-   "direction": 29,
-   "edit": 28,
+   "direction": 31,
+   "edit": 27,
    "inputs": 8,
    "measure": 26,
    "release": 12,
    "revert": 3,
+   "runtime": 2,
    "search": 20,
    "self": 7,
    "track": 8
   },
   "by_surface": {
    "architecture": 2,
-   "cli": 144,
-   "method": 18,
-   "script": 1
+   "cli": 145,
+   "method": 19,
+   "script": 2
   },
-  "documented": 138,
+  "documented": 140,
   "external_binary": 15,
-  "lab_only": 7,
-  "needs_an_extra": 22,
+  "lab_only": 8,
+  "needs_an_extra": 24,
   "not_usable_now": 16,
-  "plain_install": 130,
-  "rows": 165,
-  "undocumented": 27,
-  "usable_now": 149
+  "plain_install": 131,
+  "rows": 168,
+  "undocumented": 28,
+  "usable_now": 152
  },
  "surfaces": {
   "architectures": {
@@ -9152,7 +9316,7 @@
    },
    "total": 31
   },
-  "commands": 144,
+  "commands": 145,
   "dispatch_without_modules": [],
   "else_branch_modules": [
    "data",
@@ -9207,6 +9371,11 @@
     "command": "{py} scripts/evidence_map.py --check",
     "group": "core",
     "name": "evidence_map"
+   },
+   {
+    "command": "{py} scripts/capability_matrix_check.py --check --json",
+    "group": "core",
+    "name": "capability_matrix"
    },
    {
     "command": "{py} scripts/architecture_config_audit.py",
@@ -9320,9 +9489,10 @@
   "method_status": {
    "implemented": 14,
    "lab-reference-only": 3,
-   "rejected": 1
+   "rejected": 1,
+   "runtime": 1
   },
-  "methods": 18,
+  "methods": 19,
   "schema_enforced": [
    "ablagent-import",
    "abliterate",
@@ -9355,6 +9525,7 @@
    "gguf-stream-edit",
    "gguf-stream-revert",
    "gguf-tensor-diff",
+   "glp",
    "graph-audit",
    "hub-census",
    "judge",
@@ -9405,6 +9576,7 @@
    "xstest"
   ],
   "scripts_only": [
+   "scripts/glp_check.py",
    "scripts/p5_sae_sweep.py"
   ],
   "unclassified_path_arguments": [],
