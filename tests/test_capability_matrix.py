@@ -280,6 +280,58 @@ def test_the_gate_bites_on_a_changed_help_string(matrix_module, committed, monke
     assert any(failure.startswith('matrix_fresh') for failure in verdict['failures'])
 
 
+def test_a_deferred_import_in_a_called_module_is_not_invisible(matrix_module, committed):
+    """`capture` pays for jinja2 in `chat.render_chat`, and the row has to say so.
+
+    `capture.py` does `from .chat import render_chat` at module scope and calls it, so no
+    jinja2 import lives in any function body in `capture.py`; `chat.render_chat` imports
+    `jinja2.exceptions` itself. Reading only the dispatching module's own bodies reported
+    the dependency NOWHERE -- not as a need, not as a may -- which is the worst possible
+    answer here, because an agent that trusts it installs torch/transformers and hits
+    ModuleNotFoundError at the one command that renders a refusal.
+    """
+    modules = matrix_module.repo_modules()
+    reached = matrix_module.lazy_imports('capture', modules)
+    assert 'jinja2' in matrix_module.lazy_imports('chat', modules)
+    assert 'jinja2' in reached
+    row = next(row for row in committed['rows'] if row['id'] == 'cmd:capture')
+    assert 'module:jinja2' in row['needs_when_path_taken']
+    # deferred, not import-time: the module imports cleanly without jinja2 installed
+    assert 'module:jinja2' not in row['needs']
+
+
+def test_the_gate_bites_when_a_called_module_is_not_followed(matrix_module, committed,
+                                                             monkeypatch):
+    """The pre-fix scan -- own function bodies only -- must make the freshness gate red.
+
+    Blanking the import bindings removes call resolution and nothing else, which is exactly
+    the shape of the defect: `cmd:capture` silently loses a dependency while every other
+    check stays green. The caches are process-wide, so they are cleared on both sides of
+    the patch or the assertion would read the fixed answer from the cache.
+    """
+    caches = (matrix_module.LAZY_CACHE, matrix_module.FUNCTION_CACHE,
+              matrix_module.DEFINED_CACHE)
+
+    def clear():
+        for cache in caches:
+            cache.clear()
+
+    clear()
+    monkeypatch.setattr(matrix_module, '_bindings', lambda node_or_body, modules: {})
+    try:
+        verdict = matrix_module.check(environment=committed['environment'])
+        broken = matrix_module.build(committed['environment'])
+    finally:
+        clear()
+    assert not verdict['ok']
+    fresh = [failure for failure in verdict['failures']
+             if failure.startswith('matrix_fresh')]
+    assert fresh, verdict['failures']
+    assert 'needs_when_path_taken' in fresh[0]
+    row = next(row for row in broken['rows'] if row['id'] == 'cmd:capture')
+    assert 'module:jinja2' not in row['needs_when_path_taken']
+
+
 def test_the_gate_bites_on_a_verb_the_matrix_has_never_seen(matrix_module, committed,
                                                            monkeypatch):
     """A new verb without a row is a capability nobody can enumerate: it must fail."""

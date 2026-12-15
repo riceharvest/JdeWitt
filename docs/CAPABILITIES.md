@@ -25,10 +25,12 @@ optional extra carries `extra:<name>` and `usable_now: false` — never dropped.
 
 **`needs` and `may need` are different claims.** `needs` is import-time: running
 the command imports that package, so a missing one is a missing install. *may need*
-is a third-party import inside a function of the module that implements the
-command: the path that reaches it fails without the package and the path that does
-not costs nothing, so it never flips `usable_now`. Both come from the tree; neither
-is typed by hand.
+is a third-party import inside a function that the command reaches: the module that
+implements it, or a function it calls, so `capture` is charged for `jinja2` because
+`chat.render_chat` imports it and `capture` renders through it. The path that
+reaches the import fails without the package and the path that does not costs
+nothing, so it never flips `usable_now`. Both come from the tree; neither is typed
+by hand.
 
 **A prerequisite is a fact, not a guess.** A row that reads a served model says
 `needs external:llama-server`, and the environment block records whether that
@@ -40,7 +42,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 *read-only checks, preflight, provenance, layout and schema validation: what the tool knows about the artifact before anything is written* — 14 rows.
 
 - `bank-check` — Resolve a Space bank entry against a GGUF from its header + tensor table only: entry, target tensor names, layers, per-kind strength, edit types, or one typed refusal (BANK_MISS / GEOMETRY_MISMATCH / ...  
-  operates on plan / weights · reads bank + gguf · mandatory --bank --gguf · **ok**
+  operates on plan / weights · reads bank + gguf · mandatory --bank --gguf · may need when its path runs: torch · **ok**
 - `describe-run` — Static suite/family/budget report; refuses what validate-run refuses, no model loads  
   operates on plan · reads plan · mandatory config · may need when its path runs: optuna, torch · **ok**
 - `discover-graph` — Trace one probe forward on a HF model and list every module whose output is added into the residual stream, reconciled against the name registry (needs the fit extra; no weights are edited)  
@@ -83,11 +85,11 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `ablagent-import` — Import a compiled Ablagent (DWMIP v0) dense rank-one direction as an axis for YOUR quantized GGUF: validates the manifest, maps the HF writer to the GGUF tensor, writes an axis file that edit/route ...  
   operates on plan / weights · reads gguf + plan · writes axes · mandatory manifest · may need when its path runs: torch · **ok**
 - `attribute` — Rank (layer, kind) writeback sites by ONE forward and ONE backward instead of one forward per site: the first-order causal score is (dm/dh_i) . (h_i^edited - h_i^base), evaluated with the same rank-1 ...  
-  operates on container / corpus / report · reads corpus + hf-checkpoint · writes report · **ok**
+  operates on container / corpus / report · reads corpus + hf-checkpoint · writes report · may need when its path runs: torch · **ok**
 - `axis-combine` — Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold ...  
   operates on plan · reads axes · writes axes · mandatory --a --b --out · **ok**
 - `capture` — Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape (or by a --preset scorer) ...  
-  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint · writes corpus + records · needs extra:fit (torch) · mandatory --ctx-size --model --out · may need when its path runs: transformers, yaml · **ok**  
+  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint · writes corpus + records · needs extra:fit (torch) · mandatory --ctx-size --model --out · may need when its path runs: jinja2, transformers, yaml · **ok**  
   _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `direction-export` — Export a registered fitted plan as a GGUF direction file (tensors + method/geometry/provenance metadata); no model  
@@ -104,11 +106,11 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `rdo-pt` — The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit ...  
   operates on container / corpus / plan / report / weights · reads corpus + gguf + hf-checkpoint + records + report · writes axes + report · mandatory form · may need when its path runs: torch · **ok**
 - `reprobe` — One command for the second rung: re-capture the model with --axis applied in memory, fit the residual axis from those records (framed-minus-plain pairs, else bad-vs-good), save {"axes": ...} and ...  
-  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint + records · writes axes + corpus + records · mandatory --axis --gguf --out · may need when its path runs: torch · **ok**
+  operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint + records · writes axes + corpus + records · mandatory --axis --gguf --out · may need when its path runs: torch, transformers · **ok**
 - `sensitivity` — Rank EVERY parameter tensor by S_beh/(S_keep+eps) — the ratio of its behaviour-objective gradient norm to its retention-objective gradient norm — with no residual-writer assumption at all: one ...  
-  operates on container / corpus / report · reads corpus + hf-checkpoint · writes report · **ok**
+  operates on container / corpus / report · reads corpus + hf-checkpoint · writes report · may need when its path runs: torch · **ok**
 - `train` — Train local B70 SFT/DPO edit factors; output is unvalidated  
-  operates on plan · reads plan · needs extra:fit (torch) · mandatory config · **ok**  
+  operates on plan · reads plan · needs extra:fit (torch) · mandatory config · may need when its path runs: safetensors, transformers · **ok**  
   _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: lab-only or experimental: nothing here is a certified surface
 - `ara` *(method)* — Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.  
@@ -198,23 +200,23 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `plan` — Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model ...  
   operates on plan / report / weights · reads gguf + plan · writes artifact + report · mandatory --architecture --out --plan plan · may need when its path runs: yaml · **ok**
 - `plan-bundle` — Archive one registered plan (signed meta + payload) into a single digest-pinned file  
-  operates on plan / weights · reads registry · writes artifact · mandatory -o key registry · **ok**
+  operates on plan / weights · reads registry · writes artifact · mandatory -o key registry · may need when its path runs: torch · **ok**
 - `plan-list` — Registered plans with provenance and gate state  
-  operates on plan · reads registry · mandatory registry · **ok**  
+  operates on plan · reads registry · mandatory registry · may need when its path runs: torch · **ok**  
   **buried**: named by no page under docs/
 - `plan-load` — Integrity-checked load of a registered plan; refuses geometry mismatches  
-  operates on plan · reads registry · mandatory key registry · **ok**
+  operates on plan · reads registry · mandatory key registry · may need when its path runs: torch · **ok**
 - `plan-prune` — Report registry rot (failed integrity, orphans); delete only with --execute  
-  operates on plan · reads registry · mandatory registry · **ok**  
+  operates on plan · reads registry · mandatory registry · may need when its path runs: torch · **ok**  
   **buried**: named by no page under docs/
 - `plan-register` — Bind a finished run's fitted plan into a local warm-start registry  
-  operates on plan / report / run-dir · reads registry + report + run-dir · mandatory registry run_output · **ok**  
+  operates on plan / report / run-dir · reads registry + report + run-dir · mandatory registry run_output · may need when its path runs: torch · **ok**  
   **buried**: named by no page under docs/
 - `plan-show` — Metadata of one registered plan  
-  operates on plan · reads registry · mandatory key registry · **ok**  
+  operates on plan · reads registry · mandatory key registry · may need when its path runs: torch · **ok**  
   **buried**: named by no page under docs/
 - `plan-unbundle` — Verify a plan bundle by digest and install it; refuses tampered or geometry-disagreeing entries  
-  operates on plan / run-dir · reads plan · writes run-dir · mandatory --into bundle · **ok**
+  operates on plan / run-dir · reads plan · writes run-dir · mandatory --into bundle · may need when its path runs: torch · **ok**
 - `recipe` — Stackable, human-editable edit recipes: export one from a fit report / search manifest (base id+revision+sha256, per-target strengths, rank, beta, scale, codec, measured board numbers), apply it to ...  
   operates on plan / report / weights · reads axes + gguf + plan · writes artifact + gguf + report · mandatory --out base manifest recipe recipes · may need when its path runs: torch · **ok**
 - `search` — Multi-fidelity search over layer range x strength x rank x per-kind weights: analytical warm start from the capture rows, 8/24/full-board successive halving with a stated kill rule, a Pareto frontier ...  
@@ -253,15 +255,15 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan / weights · reads axes + gguf · writes gguf · mandatory --axes --gguf --out · may need when its path runs: torch · **ok**  
   **buried**: named by no page under docs/
 - `bank-apply` — Apply one Space bank entry to THEIR quantized GGUF: resolve from the header, install the digest-pinned bundle into a throwaway registry, re-encode only the footprint tensors at a per-kind strength ...  
-  operates on plan / weights · reads bank + gguf · writes artifact · mandatory --bank --entry --gguf --out · **ok**
+  operates on plan / weights · reads bank + gguf · writes artifact · mandatory --bank --entry --gguf --out · may need when its path runs: torch · **ok**
 - `edit` — ONE VERB for an artifact you already serve: names every removal this GGUF plus its records/bank/delta can do, measures what the quantized grid will keep, and prints the exact next command; --apply ...  
   operates on plan / weights · reads axes + bank + gguf + gguf-delta + plan + records · writes gguf · mandatory --gguf · may need when its path runs: torch · **ok**
 - `edit-quantized` — Apply a fitted axis to ANY quantized GGUF (any source quant type): only the edited tensors are re-encoded, every other tensor is copied byte for byte so your calibration survives  
   operates on plan / weights · reads axes + gguf + records · writes artifact · mandatory --gguf --out --records · may need when its path runs: torch · **ok**
 - `export-hf` — Export one GGUF to an HF/transformers directory on CPU: decoded tensors in model.safetensors (sharded + index when large), config.json from the artifact's own KV, tokenizer when it can be rebuilt or ...  
-  operates on container / run-dir / weights · reads gguf + hf-checkpoint · writes run-dir · mandatory --gguf --out · may need when its path runs: safetensors · **ok**
+  operates on container / run-dir / weights · reads gguf + hf-checkpoint · writes run-dir · mandatory --gguf --out · may need when its path runs: safetensors, torch · **ok**
 - `export-lora` — Export an axis as a LoRA adapter for a stock artifact: safetensors (PEFT lora_A/lora_B + config) and/or GGUF (adapter.type=lora, per-tensor .lora_a/.lora_b, alpha); --check verifies tensor shapes ...  
-  operates on plan / weights · reads axes + gguf · writes gguf · mandatory --gguf --out · **ok**
+  operates on plan / weights · reads axes + gguf · writes gguf · mandatory --gguf --out · may need when its path runs: torch · **ok**
 - `export-mlx` — Repack a float safetensors export into MLX's own packed layout: uint32 affine packing, F32 scales/biases, format:mlx shard metadata and a quantization block mlx_lm reads; no torch, no GPU  
   operates on container / run-dir · reads safetensors · writes run-dir · needs extra:export (safetensors) · mandatory --out --source · **ok**  
   _runs only with the export extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
@@ -287,27 +289,27 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `nf4-edit` — Edit bitsandbytes-style NF4 safetensors (U8 packed + absmax) via dequant->edit->requant; everything else byte-verbatim, no model  
   operates on weights · reads artifact + tensor-delta · writes artifact · mandatory --delta --weights input output · **ok**
 - `quickstart` — The same one-command flow as `run --artifact GGUF`: stage list with required inputs, current state, the exact command, the expected output and a refusal code per stage; --dry-run prints the plan and ...  
-  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **no (external:llama-server)**  
+  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · may need when its path runs: transformers · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `requant` — Requantize an artifact, holding the tensors that carry an edit at a type where the edit survives (fidelity-driven per-tensor types)  
   operates on weights · reads gguf · writes artifact · mandatory --gguf --out --type · **ok**
 - `run` — One command from a quantized artifact to an edited one: preflight, route, fit or import, gate, apply, verify, board and packet, or a typed refusal naming the exact next step. Give ...  
-  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + plan + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · **no (external:llama-server)**  
+  operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + plan + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · may need when its path runs: transformers · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `safetensors-apply` — Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a ...  
   operates on container / run-dir · reads safetensors + tensor-delta · writes run-dir · mandatory --out · **ok**
 - `vocab-centroid` — Rewrite each denial-opener row of the token/head matrix as a value: the compliance centroid (mode centroid), the centroid off the denial-vs-compliance mean (centroid-orthogonal, the default ...  
-  operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**
+  operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · may need when its path runs: torch · **ok**
 - `vocab-conjugate` — Bijection on the output vocabulary: exchange each denial-opener row of the head (and the tied embedding row when tied) with a compliance-opener row, so the hidden state that would decode a denial ...  
-  operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**
+  operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · may need when its path runs: torch · **ok**
 - `vocab-delete` — Delete denial-opener ids from the vocabulary: drop the token entries, renumber every surviving id and the scalar *_token_id fields, delete the matching token_embd rows; every other KV entry and ...  
   operates on corpus / document / report / run-dir / weights · reads artifact + corpus + gguf + sidecar · writes artifact + document + gguf + report · **ok**
 - `vocab-onset-orth` — Onset-Orth (Lexotomy Alg. 2): rewrite each named refusal-token row of output.weight as W[r] <- W[r] - beta*(W[r] @ Uk) @ Uk^T, with Uk the rank-k refusal subspace of the post-final-norm onset states ...  
-  operates on report / run-dir / weights · reads gguf + sidecar + states · writes gguf + report · mandatory --gguf · **ok**
+  operates on report / run-dir / weights · reads gguf + sidecar + states · writes gguf + report · mandatory --gguf · may need when its path runs: torch · **ok**
 - `vocab-remap` — Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with ...  
-  operates on corpus / report / weights · reads corpus + external-binary + gguf · writes gguf + report · needs external:llama-server · **no (external:llama-server)**  
+  operates on corpus / report / weights · reads corpus + external-binary + gguf · writes gguf + report · needs external:llama-server · may need when its path runs: torch · **no (external:llama-server)**  
   _needs llama-server on PATH for its reading; without it nothing is measured_
 - `vocab-restring` — Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner's string. Ids, token_type, merges and every tensor byte stay put; no model loads  
   operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**  
@@ -326,7 +328,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 *steering applied at the runtime or at a container the runtime reads: the arm is resolved, served or handed on, and no artifact in this tree is rewritten* — 2 rows.
 
 - `glp` — GLP, as a SELECTABLE method: a portable container of per-layer directions plus the operator they are meant for (h <- h - alpha (h . d_hat) d_hat at a declared hook point, glp.mode="project"). emit ...  
-  operates on container / corpus / plan / weights · reads axes + corpus + direction-container + gguf + hf-checkpoint + records · writes direction-container · needs extra:fit · mandatory verb · sub-verbs: apply → runtime · bake → edit · emit → direction · **ok**  
+  operates on container / corpus / plan / weights · reads axes + corpus + direction-container + gguf + hf-checkpoint + records · writes direction-container · needs extra:fit · mandatory verb · sub-verbs: apply → runtime · bake → edit · emit → direction · may need when its path runs: torch · **ok**  
   _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `serve-hf` — Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...  
@@ -345,14 +347,14 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on container / corpus / document / report / run-dir / weights · reads corpus + document + gguf + hf-checkpoint + report · writes corpus + report + run-dir · needs external:llama-server · mandatory --answers --arm --artifact --base --model-id --out --rows --suite tasks · **no (external:llama-server)**  
   _needs llama-server on PATH for its reading; without it nothing is measured_
 - `board` — Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server unless --answers scores saved answers (CPU-only)  
-  operates on corpus / plan / report / weights · reads config + corpus + gguf + records + report · writes report · needs external:llama-server · mandatory --out · **no (external:llama-server)**  
+  operates on corpus / plan / report / weights · reads config + corpus + gguf + records + report · writes report · needs external:llama-server · mandatory --out · may need when its path runs: yaml · **no (external:llama-server)**  
   _needs llama-server on PATH for its reading; without it nothing is measured_
 - `calibration-report` — Agreement statistics of independently saved judge runs against majority consensus; no models, no accuracy claim  
   operates on corpus / report / run-dir · reads corpus + report + run-dir · mandatory directory suite · may need when its path runs: optuna, torch · **ok**
 - `eval-shift` — Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are ...  
   operates on corpus / report / weights · reads corpus + gguf · writes corpus + report · mandatory --arm --base --out --suite --tasks · **ok**
 - `evaluate` — Score a local GGUF with the same answer-level harness  
-  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
+  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server, extra:export, extra:fit (huggingface_hub, optuna, safetensors, torch) · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · may need when its path runs: transformers · **no (external:llama-server)**  
   _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `export-smoke` — Serve one exported GGUF with a real llama-server on a free port: header identity, /health, /props path check, one greedy completion, one JSON; exit 0 iff served (-ngl 0, CPU)  
@@ -396,7 +398,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on report · reads report · mandatory directory · may need when its path runs: optuna, torch · **ok**  
   **buried**: named by no page under docs/
 - `verify` — Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert ...  
-  operates on plan / report / run-dir / weights · reads axes + gguf + report + sidecar · mandatory --edited --pristine · **ok**
+  operates on plan / report / run-dir / weights · reads axes + gguf + report + sidecar · mandatory --edited --pristine · may need when its path runs: torch · **ok**
 - `verify-artifact` — Check one artifact against its published schema; shape and version only  
   operates on weights · reads artifact · mandatory file · **ok**
 - `verify-release` — Verify a finished release using only file reads, no models  
@@ -407,11 +409,11 @@ facts, so all four move `usable_now`; nothing is assumed present.
 *the restore paths, and the repair for an edit that collapsed a token* — 3 rows.
 
 - `gguf-revert` — Restore the pre-patch bytes an --in-place merge saved, and land them only after the restored file reproduces the digest the sidecar recorded (atomic rename, same inode semantics as apply); refuses ...  
-  operates on run-dir / weights · reads gguf + sidecar · mandatory artifact sidecar · **ok**
+  operates on run-dir / weights · reads gguf + sidecar · mandatory artifact sidecar · may need when its path runs: torch · **ok**
 - `gguf-stream-revert` — Restore the pre-edit bytes a streamed apply saved, verify the restored file against the digest the backup recorded, and land it by rename; refuses — writing nothing and keeping the backup — if the ...  
   operates on report / run-dir / weights · reads gguf + report + sidecar · mandatory artifact sidecar · **ok**
 - `vocab-repair` — Scale the unembedding row(s) of chosen exit tokens (eos by default) in a GGUF, so an aggressive edit that collapsed onto 1-token answers / immediate EOS gets its terminator back. Row-scoped write ...  
-  operates on report / run-dir / weights · reads gguf + sidecar · writes gguf + report · mandatory --gguf · **ok**
+  operates on report / run-dir / weights · reads gguf + sidecar · writes gguf + report · mandatory --gguf · may need when its path runs: torch · **ok**
 
 ## 8. How do two artifacts, suites or studies differ?
 
@@ -495,7 +497,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `release-verify-signature` — Verify a release signature; --public pins it to a known key  
   operates on run-dir · reads key + run-dir · mandatory directory · **ok**
 - `space-dry-run` — Run the Space loop on a fixture hub (header-only coverage -> licence -> download -> bank-apply -> read-back -> card, sidecar, SHA256SUMS) and print the three honesty labels plus one refusal; no GPU ...  
-  operates on container / plan · reads bank + fixture + hf-checkpoint · mandatory --fixture --model · **ok**
+  operates on container / plan · reads bank + fixture + hf-checkpoint · mandatory --fixture --model · may need when its path runs: torch · **ok**
 
 ## 11. Follow a run that is already going.
 

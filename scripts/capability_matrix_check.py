@@ -363,6 +363,8 @@ def repo_modules():
 
 IMPORT_CACHE = {}
 LAZY_CACHE = {}
+FUNCTION_CACHE = {}
+DEFINED_CACHE = {}
 
 
 def module_scope_imports(module, modules):
@@ -523,43 +525,171 @@ def module_closure(seeds, modules):
     return sorted(seen), sorted(third)
 
 
-def lazy_imports(module, modules):
-    """Third-party roots `module` imports inside its own functions, not at module scope.
+def lazy_imports(module, modules, depth=2):
+    """Third-party roots the code `module` runs imports, following the call sites.
 
     The difference is load-bearing and this tree uses it on purpose: `serve_hf` imports
     torch inside the function that runs the model, so `import jdewitt.serve_hf` costs
     nothing and the command still cannot run without torch. A module-scope closure
-    answers "does running this command import torch"; this answers "will its work
-    reach torch", and it is reported as a may, because a branch not taken costs nothing.
+    answers "does running this command import torch"; this answers "will its work reach
+    torch", and it is reported as a may, because a branch not taken costs nothing.
+
+    FOLLOWING THE CALL SITE IS THE WHOLE POINT. A deferred import does not have to live
+    in the module a command dispatches to: `capture` imports `render_chat` from `chat`,
+    and `chat.render_chat` is where `jinja2.exceptions` is imported. Reading only
+    `capture.py`'s own function bodies reported that dependency NOWHERE -- not as a need,
+    not as a may -- so the one page an agent reads to find out what `capture` costs
+    omitted it. So the scan resolves calls out of each reached function (by name, through
+    the aliases its module bound: `from .chat import render_chat`, `from . import chat` +
+    `chat.render_chat`) and takes the deferred imports of what it reaches, plus the
+    module-scope imports of a module that is only imported when the call runs.
+
+    It follows calls, not "every module the package can reach", and only `depth` hops:
+    the first version of this scan walked every function of every reached module and
+    reported torch for 134 of 142 verbs, which is the same as reporting nothing.
     """
-    if module in LAZY_CACHE:
-        return LAZY_CACHE[module]
-    LAZY_CACHE[module] = _lazy_imports(module, modules)
-    return LAZY_CACHE[module]
+    if (module, depth) in LAZY_CACHE:
+        return LAZY_CACHE[(module, depth)]
+    LAZY_CACHE[(module, depth)] = _lazy_imports(module, modules, depth)
+    return LAZY_CACHE[(module, depth)]
 
 
-def _lazy_imports(module, modules):
+def _bindings(node_or_body, modules):
+    """{bound name: (module, function or None)} from the imports under one scope."""
+    bound = {}
+    body = [node_or_body] if isinstance(node_or_body, ast.AST) else list(node_or_body)
+    for sub in ast.walk(ast.Module(body=body, type_ignores=[])):
+        if isinstance(sub, ast.ImportFrom):
+            if sub.level > 1:
+                continue
+            if sub.module:
+                target = sub.module.split('.')[0]
+                if target == 'jdewitt' and '.' in sub.module:
+                    target = sub.module.split('.')[1]
+                for alias in sub.names:
+                    bound[alias.asname or alias.name] = (target, alias.name)
+            else:
+                for alias in sub.names:
+                    bound[alias.asname or alias.name] = (alias.name.split('.')[0], None)
+        elif isinstance(sub, ast.Import):
+            for alias in sub.names:
+                name = alias.name
+                target = name.split('.')[1] if name.startswith('jdewitt.') else name
+                if target in modules:
+                    bound[alias.asname or name.split('.')[0]] = (target, None)
+    return bound
+
+
+def _defined_names(module):
+    """The module's own top-level function names: what an attribute call can reach.
+
+    Deliberately separate from `_function_index` and non-recursive: resolving a call
+    target validates it against this set, and `_function_index` calls *that*, so sharing
+    the index would make two modules that call each other recurse forever.
+    """
+    if module in DEFINED_CACHE:
+        return DEFINED_CACHE[module]
+    path = ROOT / 'jdewitt' / f'{module}.py'
+    names = frozenset()
+    if path.is_file():
+        tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+        names = frozenset(node.name for node in tree.body
+                          if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))
+    DEFINED_CACHE[module] = names
+    return names
+
+
+def _function_index(module, modules):
+    """({function: {'roots': set, 'calls': set}}, {name: (module, function)}) for one module.
+
+    The second value is the module scope's bindings, so a call in a *calling* module can
+    be resolved back to the module that defines it.
+    """
+    if module in FUNCTION_CACHE:
+        return FUNCTION_CACHE[module]
     path = ROOT / 'jdewitt' / f'{module}.py'
     if not path.is_file():
-        return frozenset()
+        FUNCTION_CACHE[module] = ({}, {})
+        return FUNCTION_CACHE[module]
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
-    roots = set()
+    module_scope = _bindings(tree.body, modules)
+    defined = {node.name for node in tree.body
+               if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    functions = {}
     for node in tree.body:
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
+        local = dict(module_scope)
+        local.update(_bindings(node, modules))
+        roots, calls = set(), set()
         for sub in ast.walk(node):
             if isinstance(sub, ast.ImportFrom) and sub.level <= 1:
                 found = ([sub.module.split('.')[0]] if sub.module
                          else [alias.name.split('.')[0] for alias in sub.names])
             elif isinstance(sub, ast.Import):
                 found = [alias.name.split('.')[0] for alias in sub.names]
+            elif isinstance(sub, ast.Call):
+                target = None
+                func = sub.func
+                if isinstance(func, ast.Name):
+                    if func.id in local:
+                        owner, attr = local[func.id]
+                        if attr:
+                            target = (owner, attr)
+                    if target is None and func.id in defined:
+                        target = (module, func.id)
+                elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+                    owner = local.get(func.value.id)
+                    # an alias only: `hf.is_dir()` in release.py is Path.is_dir on a
+                    # parameter, not jdewitt.hf.is_dir, and resolving the name because a
+                    # module of that name exists invented a call edge into a module whose
+                    # scope imports torch -- torch on every release/plan/verify row.
+                    if owner and owner[1] is None:
+                        target = (owner[0], func.attr)
+                if (target and target[0] in modules
+                        and target[1] in _defined_names(target[0])):
+                    calls.add(target)
+                continue
             else:
                 continue
             roots.update(root for root in found
                          if root not in modules and root not in STDLIB
-                         and root not in CORE_MODULES
-                         and not root.startswith('_'))
-    return frozenset(roots)
+                         and root not in CORE_MODULES and not root.startswith('_'))
+        functions[node.name] = {'roots': roots, 'calls': calls}
+    FUNCTION_CACHE[module] = (functions, module_scope)
+    return FUNCTION_CACHE[module]
+
+
+def _lazy_imports(module, modules, depth=2):
+    """Third-party roots reached from `module`'s own functions, `depth` call hops out."""
+    roots, seen = set(), set()
+    functions, _module_scope = _function_index(module, modules)
+    frontier = {(module, name) for name in functions}
+    hops = 0
+    while frontier and hops <= depth:
+        nxt = set()
+        for owner, name in sorted(frontier):
+            if (owner, name) in seen:
+                continue
+            seen.add((owner, name))
+            entry = _function_index(owner, modules)[0].get(name)
+            if entry is None:
+                continue
+            roots |= entry['roots']
+            for target_module, target_name in sorted(entry['calls']):
+                # a deferred `from .chat import render_chat` imports chat when it runs,
+                # so chat's own module-scope imports are paid on that path too
+                roots |= set(module_scope_imports(target_module, modules)[1])
+                if target_name:
+                    nxt.add((target_module, target_name))
+                else:
+                    nxt |= {(target_module, fn) for fn in
+                            _function_index(target_module, modules)[0]}
+        frontier = nxt - seen
+        hops += 1
+    return frozenset(root for root in roots
+                     if root not in modules and root not in STDLIB
+                     and root not in CORE_MODULES and not root.startswith('_'))
 
 
 def declared_needs(help_text, extras):
@@ -1481,10 +1611,12 @@ def render_doc(matrix):
         '',
         '**`needs` and `may need` are different claims.** `needs` is import-time: running',
         'the command imports that package, so a missing one is a missing install. *may need*',
-        'is a third-party import inside a function of the module that implements the',
-        'command: the path that reaches it fails without the package and the path that does',
-        'not costs nothing, so it never flips `usable_now`. Both come from the tree; neither',
-        'is typed by hand.',
+        'is a third-party import inside a function that the command reaches: the module that',
+        'implements it, or a function it calls, so `capture` is charged for `jinja2` because',
+        '`chat.render_chat` imports it and `capture` renders through it. The path that',
+        'reaches the import fails without the package and the path that does not costs',
+        'nothing, so it never flips `usable_now`. Both come from the tree; neither is typed',
+        'by hand.',
         '',
         '**A prerequisite is a fact, not a guess.** A row that reads a served model says',
         '`needs external:llama-server`, and the environment block records whether that',

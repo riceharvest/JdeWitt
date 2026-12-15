@@ -136,7 +136,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --bank, --gguf",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "weights"
@@ -904,7 +906,9 @@
    "lab": false,
    "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -1030,6 +1034,7 @@
     "module:torch"
    ],
    "needs_when_path_taken": [
+    "module:jinja2",
     "module:transformers",
     "module:yaml"
    ],
@@ -1475,7 +1480,8 @@
    "limitation": "needs nothing installed; mandatory: --axis, --gguf, --out",
    "needs": [],
    "needs_when_path_taken": [
-    "module:torch"
+    "module:torch",
+    "module:transformers"
    ],
    "operates_on": [
     "container",
@@ -1540,7 +1546,9 @@
    "lab": false,
    "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -1590,7 +1598,10 @@
     "extra:fit",
     "module:torch"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:safetensors",
+    "module:transformers"
+   ],
    "operates_on": [
     "plan"
    ],
@@ -2682,7 +2693,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry, key, -o",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "weights"
@@ -2729,7 +2742,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan"
    ],
@@ -2775,7 +2790,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry, key",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan"
    ],
@@ -2819,7 +2836,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan"
    ],
@@ -2864,7 +2883,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry, run_output",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "report",
@@ -2912,7 +2933,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: registry, key",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan"
    ],
@@ -2961,7 +2984,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: bundle, --into",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "run-dir"
@@ -3589,7 +3614,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --bank, --entry, --gguf, --out",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "weights"
@@ -3827,7 +3854,8 @@
    "limitation": "needs nothing installed; mandatory: --gguf, --out",
    "needs": [],
    "needs_when_path_taken": [
-    "module:safetensors"
+    "module:safetensors",
+    "module:torch"
    ],
    "operates_on": [
     "container",
@@ -3904,7 +3932,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --gguf, --out",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "weights"
@@ -4579,7 +4609,9 @@
     "module:safetensors",
     "module:torch"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:transformers"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -4742,7 +4774,9 @@
     "module:safetensors",
     "module:torch"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:transformers"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -4879,7 +4913,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --weights",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "corpus",
     "report",
@@ -4938,7 +4974,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --weights",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "corpus",
     "report",
@@ -5067,7 +5105,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --gguf",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "report",
     "run-dir",
@@ -5130,7 +5170,9 @@
    "needs": [
     "external:llama-server"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "corpus",
     "report",
@@ -5311,7 +5353,9 @@
    "needs": [
     "extra:fit"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -5626,7 +5670,9 @@
    "needs": [
     "external:llama-server"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:yaml"
+   ],
    "operates_on": [
     "corpus",
     "plan",
@@ -5833,7 +5879,9 @@
     "module:safetensors",
     "module:torch"
    ],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:transformers"
+   ],
    "operates_on": [
     "container",
     "corpus",
@@ -6784,7 +6832,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --pristine, --edited",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "plan",
     "report",
@@ -6990,7 +7040,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: artifact, sidecar",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "run-dir",
     "weights"
@@ -7115,7 +7167,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --gguf",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "report",
     "run-dir",
@@ -8615,7 +8669,9 @@
    "lab": false,
    "limitation": "needs nothing installed; mandatory: --model, --fixture",
    "needs": [],
-   "needs_when_path_taken": [],
+   "needs_when_path_taken": [
+    "module:torch"
+   ],
    "operates_on": [
     "container",
     "plan"
