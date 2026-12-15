@@ -28,7 +28,8 @@ python -m jdewitt.cli relocate --base BASE.pt --edited EDITED.pt --footprint 12-
 python -m jdewitt.cli verify-artifact relocate.json --name relocate.command.json
 
 # 4. the proof that all of the above holds on a box with no torch
-python scripts/relocate_check.py
+python scripts/relocate_check.py            # one JSON document on stdout
+python scripts/relocate_check.py --human    # the same checks, one readable line each
 ```
 
 `python -m jdewitt.cli ...` is the module form every `next` line in this repo emits, because a

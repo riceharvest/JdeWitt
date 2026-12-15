@@ -142,6 +142,28 @@ LITERAL = re.compile(r"'(?P<code>(?:%s)[A-Z0-9_]+)'" % '|'.join(prefix.rstrip('_
                                                                  for prefix in OWNED_PREFIXES))
 
 
+def json_safe(value):
+    """``value`` as something ``json.dumps`` cannot choke on, at any depth.
+
+    A gate that prints PASS and then dies writing its own report is the worst kind of green:
+    the checks passed and the command still exited non-zero, so a caller that reads only the
+    exit code sees a red lane for a green one. A ``set`` is the usual culprit (a lane table's
+    declared codes), so sets and tuples become sorted lists by construction of type, and
+    anything else that is not a JSON primitive is str()'d rather than left to blow up later.
+    """
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float, str)):
+        return value
+    if isinstance(value, (set, frozenset)):
+        return sorted(json_safe(item) for item in value)
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): json_safe(item) for key, item in value.items()}
+    return str(value)
+
+
 class Check:
     """Collects named assertions so a failure names the invariant it broke."""
 
@@ -149,7 +171,7 @@ class Check:
         self.rows, self.failures = [], []
 
     def ok(self, name, condition, **facts):
-        self.rows.append({'check': name, 'ok': bool(condition), 'facts': facts})
+        self.rows.append({'check': name, 'ok': bool(condition), 'facts': json_safe(facts)})
         detail = ', '.join(f'{key}={value}' for key, value in facts.items())
         print(f"[{'PASS' if condition else 'FAIL'}] {name}" + (f'  ({detail})' if detail else ''),
               flush=True)
@@ -215,7 +237,7 @@ def main():
     print(f'{len(claims)} code literal(s) claimed by at least one vocabulary', flush=True)
 
     # -------------------------------------------------- one literal, one vocabulary
-    collisions, declared = [], []
+    collisions, shared_rows = [], []
     for code in sorted(claims):
         vocabularies = set(claims[code])
         if len(vocabularies) < 2:
@@ -223,8 +245,8 @@ def main():
         if code in SHARED_CODES:
             allowed, why = SHARED_CODES[code]
             undeclared = sorted(vocabularies - set(allowed))
-            declared.append({'code': code, 'vocabularies': sorted(vocabularies),
-                             'undeclared': undeclared, 'why': why})
+            shared_rows.append({'code': code, 'vocabularies': sorted(vocabularies),
+                                'undeclared': undeclared, 'why': why})
             if undeclared:
                 collisions.append({'code': code, 'claimed_by': sorted(vocabularies),
                                    'not_declared': undeclared,
@@ -241,7 +263,7 @@ def main():
                                              'Rename one of them, or add the pair to SHARED_CODES '
                                              'with the single meaning they share'})
     check.ok('one_name_one_meaning', not collisions, collisions=len(collisions),
-             codes=[row['code'] for row in collisions][:8], shared_declared=len(declared))
+             codes=[row['code'] for row in collisions][:8], shared_declared=len(shared_rows))
 
     # ------------------------------------------------ every shared row is still real
     stale = []
@@ -335,36 +357,36 @@ def main():
         except Exception:
             compared.append({'module': lane['module'], 'present': False})
             continue
-        declared = set()
+        lane_declared = set()
         for table_name in lane['tables']:
             table = getattr(module, table_name, None)
             if isinstance(table, dict):
-                declared |= set(table)
+                lane_declared |= set(table)
             elif isinstance(table, (list, tuple)):
-                declared |= {row.get('code') if isinstance(row, dict) else row for row in table}
+                lane_declared |= {row.get('code') if isinstance(row, dict) else row for row in table}
         if lane.get('folded_source'):
             source_table = getattr(module, lane['folded_source'], None)
             if isinstance(source_table, dict):
                 # The fold's own diagnostics are NOT separate registry rows: they are
                 # reported through one raiseable code, so they are excluded from the
                 # comparison on both sides rather than demanded as rows nobody raises.
-                declared -= set(source_table)
-        declared = {code for code in declared if isinstance(code, str)
+                lane_declared -= set(source_table)
+        lane_declared = {code for code in lane_declared if isinstance(code, str)
                     and code.startswith(lane['prefix'])}
         published = {code for code in EXPLAINER if code.startswith(lane['prefix'])}
         if lane.get('folded'):
             published = published - {lane['folded']}
         published = published - set(lane.get('borrowed') or ())
         compared.append({'module': lane['module'], 'present': True,
-                         'declared': len(declared), 'published': len(published)})
-        if declared != published:
-            drift.append({'module': lane['module'], 'only_in_lane': sorted(declared - published),
-                          'only_in_registry': sorted(published - declared),
+                         'declared': len(lane_declared), 'published': len(published)})
+        if lane_declared != published:
+            drift.append({'module': lane['module'], 'only_in_lane': sorted(lane_declared - published),
+                          'only_in_registry': sorted(published - lane_declared),
                           'why': lane['why']})
             continue
         if lane['missing']:
             missing_table = getattr(module, lane['missing'], {}) or {}
-            unquoted = [code for code in sorted(declared)
+            unquoted = [code for code in sorted(lane_declared)
                         if isinstance(missing_table.get(code), str)
                         and missing_table[code].split(' (')[0] not in
                         EXPLAINER[code]['meaning']]
@@ -433,11 +455,35 @@ def main():
                           'shared_codes': len(SHARED_CODES),
                           'lane_prefixes': list(OWNED_PREFIXES),
                           'folded': sorted(folded)}
-    report['shared'] = declared
-    print(f"\n{report['passed']} checks passed, {report['failed']} failed")
+    report['shared'] = shared_rows
+
+    # The document this gate exits on has to be WRITABLE: a set that reaches it raises
+    # TypeError after every check printed PASS, which reads as a failed gate on a passing run
+    # (and only appears when a lane table is importable, so the lane that adds the set never
+    # sees it). This row is that defect's proof, and it runs before anything is written.
+    def build():
+        document = check.report()
+        document['registry'] = {'codes': len(EXPLAINER), 'literals_claimed': len(claims),
+                                'shared_codes': len(SHARED_CODES),
+                                'lane_prefixes': list(OWNED_PREFIXES),
+                                'folded': sorted(folded)}
+        document['shared'] = shared_rows
+        return document
+
+    try:
+        text = json.dumps(build(), indent=1, sort_keys=True, allow_nan=False)
+        problem = None
+    except (TypeError, ValueError) as error:
+        text, problem = None, f'{type(error).__name__}: {error}'
+    check.ok('report_is_serialisable', problem is None, error=problem,
+             via='json.dumps(..., allow_nan=False)')
+    report = build()
+    text = json.dumps(report, indent=1, sort_keys=True, allow_nan=False)
+    if not report['ok']:
+        print(f"\n{report['passed']} checks passed, {report['failed']} failed")
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(report, indent=1, sort_keys=True))
+        args.json.write_text(text + '\n', encoding='utf-8')
         print(f'report: {args.json}')
     return 0 if report['ok'] else 1
 

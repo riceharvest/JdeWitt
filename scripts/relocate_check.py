@@ -2,7 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The `relocate` proof, in one JSON document, with no torch on the box.
 
-    python3 scripts/relocate_check.py [--json OUT]
+    python3 scripts/relocate_check.py [--json OUT] [--human]
+
+stdout IS that document and nothing else (`ok`, `checks`, `failures`, the numbers it
+measured, and the report document itself), so a harness can ``| jq .`` it. ``--human``
+swaps that for one readable line per check, which is for reading, never for parsing. One
+check — ``stdout_is_one_json_document`` — re-runs this file as a child and parses its whole
+stdout, because "my output is machine-readable" is a claim about this file and the only
+honest way to test it is to run it.
 
 `relocate` answers "did the edit remove refusal, or move it" from two capture
 records files and a footprint. Its whole honesty story is what it does when the
@@ -153,16 +160,23 @@ main()
 
 
 class Check:
-    """Collects named assertions so a failure names the invariant it broke."""
+    """Named assertions; the run prints ONE JSON document and nothing else.
 
-    def __init__(self):
+    stdout is the document, so ``... | jq .`` and ``json.load(sys.stdin)`` work. The readable
+    line per check is ``--human``, never the default: prose mixed into stdout is not a JSON
+    document, and a harness that has to strip it is a harness that can strip the wrong thing.
+    """
+
+    def __init__(self, human=False):
         self.rows, self.failures = [], []
+        self.human = bool(human)
 
     def ok(self, name, condition, **facts):
         self.rows.append({'check': name, 'ok': bool(condition), 'facts': facts})
-        detail = ', '.join(f'{key}={value}' for key, value in facts.items())
-        print(f"[{'PASS' if condition else 'FAIL'}] {name}" + (f'  ({detail})' if detail else ''),
-              flush=True)
+        if self.human:
+            detail = ', '.join(f'{key}={value}' for key, value in facts.items())
+            print(f"[{'PASS' if condition else 'FAIL'}] {name}" +
+                  (f'  ({detail})' if detail else ''), flush=True)
         if not condition:
             self.failures.append(name)
         return bool(condition)
@@ -213,13 +227,21 @@ def write_jsonl(path, experts, **options):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--json', type=Path, default=None, help='write the report here')
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--json', type=Path, default=None,
+                        help='also write the JSON document here')
+    parser.add_argument('--human', action='store_true',
+                        help='one readable line per check as it runs, INSTEAD of keeping '
+                             'stdout the single JSON document (the default)')
+    parser.add_argument('--no-self-check', dest='self_check', action='store_false',
+                        help='skip the child invocation that proves stdout is one JSON '
+                             'document (the child is given this flag, so it cannot fork)')
     args = parser.parse_args()
 
-    check = Check()
+    check = Check(human=args.human)
     work = Path(tempfile.mkdtemp(prefix='jdewitt-relocate-check-'))
-    print(f'fixture directory: {work}', flush=True)
+    if args.human:
+        print(f'fixture directory: {work}', flush=True)
 
     from jdewitt.schemas import EMIT_SCHEMAS, SCHEMAS, validate_against
 
@@ -235,7 +257,8 @@ def main():
                             'number below comes from the check\'s stub and illustrates the '
                             'shape only; the surface, the refusals and the schema are the '
                             'shipped ones')}
-    print(f'aggregation: {aggregation["kind"]}', flush=True)
+    if args.human:
+        print(f'aggregation: {aggregation["kind"]}', flush=True)
 
     # ---------------------------------------------------------------- the surface
     help_result = run('relocate', '--help')
@@ -382,6 +405,25 @@ def main():
                  exit=real.returncode,
                  refusal_mass=(real_document.get('totals') or {}).get('refusal_mass'))
 
+    # stdout has to be machine-readable, and that is a claim about THIS file, so it is
+    # checked by running this file: one child, its whole stdout, parsed. --no-self-check is
+    # the child's own flag, so the proof cannot fork itself forever.
+    if args.self_check:
+        child = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--no-self-check'],
+                               cwd=ROOT, capture_output=True, text=True)
+        try:
+            child_document = json.loads(child.stdout)
+            problem = (None if isinstance(child_document, dict) and child_document.get('checks')
+                       else 'stdout parsed as JSON but carries no checks list')
+        except Exception as error:
+            child_document, problem = None, f'{type(error).__name__}: {error}'
+        check.ok('stdout_is_one_json_document',
+                 problem is None and child.returncode == 0 and child.stderr == '',
+                 exit=child.returncode, error=problem, bytes=len(child.stdout),
+                 checks=len((child_document or {}).get('checks') or []),
+                 note='a child run of this file with --no-self-check: its entire stdout '
+                      'parses as one document, and nothing else is printed')
+
     report = check.report()
     report['aggregation'] = aggregation
     report['records'] = {'form': 'jsonl', 'rows_per_file': 6,
@@ -390,11 +432,19 @@ def main():
     # read the exact numbers the page quotes, together with `aggregation.kind` telling
     # them whose aggregator produced them: a fixture measurement, never a model's.
     report['document'] = document
-    print(f"\n{report['passed']} checks passed, {report['failed']} failed")
+    text = json.dumps(report, indent=1, sort_keys=True, allow_nan=False)
+    if args.human:
+        print(f"\n{report['passed']} checks passed, {report['failed']} failed")
+        for failure in report['failures']:
+            print(f'  FAILED: {failure}')
+    else:
+        # stdout IS the document: one json.dumps, printed once, nothing before or after it.
+        print(text)
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(report, indent=1, sort_keys=True))
-        print(f'report: {args.json}')
+        args.json.write_text(text + '\n', encoding='utf-8')
+        if args.human:
+            print(f'report: {args.json}')
     return 0 if report['ok'] else 1
 
 
