@@ -113,6 +113,30 @@ def axis_fingerprint(edits, names=None):
             'layers': sorted(layer_norms), 'axis_norm_by_layer': layer_norms}
 
 
+def fingerprint_block(edits, matrices, *, untouched, scale, scales, axis_space,
+                      edit_type, per_tensor_types, repair_block):
+    """The ``jdewitt.fingerprint`` document both writers carry.
+
+    Grafted from ab/t_77978112, where both writers called this one builder so their
+    outputs could be byte-identical. Here it is the sharded writer's copy of the same
+    block: ``rewrite_with_edits`` still assembles its own inline (master's newer
+    ``encode_edited_tensor`` write path was not refactored to call this), so the two
+    are kept field-for-field identical by construction rather than by refactor. Any
+    change to one belongs in the other.
+    """
+    fingerprint = {**axis_fingerprint(edits, matrices),
+                   'edited': len(matrices),
+                   'untouched': int(untouched),
+                   'scale': scale, 'axis_space': axis_space,
+                   'edit_type': edit_type,
+                   'edit_type_per_tensor': per_tensor_types,
+                   'repair': repair_block}
+    if scales:
+        fingerprint['scale_per_tensor'] = {name: scales.get(name, scale)
+                                           for name in sorted(matrices)}
+    return fingerprint
+
+
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
                        repair='none', norm_clamp=(0.9, 1.1), claims=None, device=None):
