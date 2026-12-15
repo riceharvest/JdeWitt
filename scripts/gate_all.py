@@ -400,6 +400,17 @@ GATES = (
                'without pretending it passes',
     },
     {
+        'name': 'reablate_check',
+        'cmd': ('{py}', 'scripts/reablate_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the loop sequence, its operand chain, every REABLATE_* code and the '
+                      'decision table all hold',
+                   1: 'a row inside the loop proof failed (the JSON document names which)'},
+        'why': 'the ablate->repair->re-ablate loop is the only place a repair is asked whether it '
+               'reinstated what the edit removed; the failure mode there is an unmeasured expert '
+               'or board reading as a zero, and only a driven check can see that',
+    },
+    {
         'name': 'release_repro_audit',
         'cmd': ('{py}', 'scripts/release_repro_audit.py', '--all', '--json'),
         'group': _CORE, 'fast': False, 'green': 0,
@@ -535,6 +546,9 @@ SCOPES = (
      'packaging and the executable docs'),
     (('scripts/**',), ('ruff',), 'a gate script is linted even when its own gate is cheap'),
     (('runbook/**',), ('ruff',), 'operational code that runs on rented hardware'),
+    (('jdewitt/reablate.py', 'scripts/reablate_check.py', 'tests/test_reablate.py',
+      'docs/REABLATE.md'), ('reablate_check', 'ruff'),
+     'the closed loop: its sequence, its codes and the decision table it decides with'),
     (('jdewitt/**',), ('ruff', 'behavioral_smoke'), 'any package change can move a flow'),
     (('*.md', 'README*', 'docs/**'), ('evidence_map', 'digest_audit', 'absence_audit'),
      'prose may restate a count, quote a digest, or call a shipped method absent'),

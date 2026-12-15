@@ -32,9 +32,14 @@ refusals below are the reason:
 * **Not a new runner.** `python -m jdewitt.spanfit build --axes`,
   `jdewitt vocab-repair --apply` and `jdewitt board` already each perform one write
   or one measurement. `reablate` executes nothing: no model is loaded, no server
-  started, no checkpoint written, no torch imported. It renders the exact argv of
-  each step (so the run is reviewable before it costs a GPU-hour), checks the
-  operand chain that makes four runs *one* loop, and reads the resulting reports.
+  started, no checkpoint written, no torch imported. It renders each step's argv
+  (so the run is reviewable before it costs a GPU-hour) and *checks* two things
+  about them: every `jdewitt …` line parses under the live `build_parser()`, and
+  every flag of the two `python -m jdewitt.spanfit build` lines exists in that
+  subparser's own `add_argument` block, read from `spanfit.py`. The spanfit parser
+  is built inside `_main`, so invoking it would run the merge — the source block is
+  the only honest way to check those flags without changing an artifact. It then
+  checks the operand chain that makes four runs *one* loop, and reads the reports.
 
 A loop **document** (`jdewitt-reablate-loop-v1`) is therefore a *scaffold*: it
 names what would be run and measures nothing. `check_loop` says which steps cannot
@@ -153,16 +158,28 @@ measured artifact of the chain (`reablate`) because that is what the chain
 produces. When an earlier stage refused less often, `DELIVERED_NOT_LOWEST` names
 it and its rate. Choosing is the caller's.
 
-### The seven conclusions
+### The nine conclusions
+
+Every branch tests the **direction** of a material move, never `material` alone.
+That is not a detail: a table that tests only `material` had no home for a move in
+the wrong direction, so a series like `4 → 38 → 50` (refusal rising at both steps)
+matched no branch and fell through to `no_effect`, whose sentence is "neither the
+refusal read nor the collapse read moved materially at any step". The loop would
+have printed a sentence its own readings contradicted. `scripts/reablate_check.py`
+now drives the table over every materiality × direction × collapse combination
+(`table_total`) and fails if any material combination reaches `no_effect`, so the
+claim is mechanical rather than a promise.
 
 | conclusion | condition | `reinstated` |
 | --- | --- | --- |
-| `reinstated` | R4 both ways | `true` |
-| `reinstatement_sticks` | repair raised refusal materially, the same axis could not lower it materially | `null` |
-| `reablate_removed_more` | repair did not raise refusal, the second application removed materially more than the first | `false` |
+| `reinstated` | repair raised refusal materially **and** the same axis lowered it materially | `true` |
+| `reinstatement_sticks` | repair raised refusal materially, the same axis did **not** lower it (flat or higher) | `null` |
+| `reablate_raised_refusal` | the second application **raised** refusal materially: wrong-signed on the repaired file, not a re-ablation | `false` |
+| `reablate_removed_more` | refusal fell at some step and the second application removed materially more | `false` |
+| `repair_removed_refusal` | the repair itself lowered refusal materially and the axis added no further removal: the "repair" is an edit | `false` |
 | `termination_only` | refusal flat, empty answers **fell** materially | `false` |
 | `repair_collapsed` | refusal flat, empty answers **rose** materially: the repair has the wrong sign | `false` |
-| `no_effect` | nothing material moved | `false` |
+| `no_effect` | nothing material moved at any step | `false` |
 | `unmeasured` | a required board is absent, unreadable, `unmeasured`, incomparable, or the two reads disagree | `null` |
 
 `repair_collapsed` exists because the alternative is a lie of omission: a repair
@@ -182,22 +199,44 @@ would be wrong in the tool's own favour.
 ## 4. Per-expert mass (contract V2, post #591)
 
 `mass_shift` consumes one `jdewitt-expert-mass-v1` document per stage (the
-`jdewitt relocate --base R1.pt --edited R2.pt` report) and reports, for
+`jdewitt relocate --base R1.pt --edited R2.pt` report — contract V2, @relocate's
+lane, and not on this branch; the block degrades with `REABLATE_NO_MASS_INSTRUMENT`
+while it is absent) and reports, for
 `ablate → repair` and `repair → reablate`, the experts whose mass moved (top
 `TOP_MASS` by |Δ|), how many moved, and `share_outside` on each end.
 
-Three rules, all of which exist so the block cannot flatter the result:
+The rules exist because an unmeasured expert is not a zero — and a *delta* built
+from one is worse than a missing number, because it looks like a result. Each way an
+expert can fail to produce a delta has its own typed entry and its own
+`unmeasured` line:
 
-* It **never estimates mass**. No document means `unmeasured` with
-  `NO_MASS_INSTRUMENT` (instrument not importable) or `MASS_STAGE_MISSING` (one
-  end of a step absent), naming the operand. An unmeasured expert is not a zero.
-* A document whose `artifact.sha256` is not the board's for that stage is
-  `MASS_ARTIFACT_MISMATCH`: mass on other bytes is not this stage.
-* It says **which** experts moved. It does not claim the moved mass *is* the
-  refusal the board counted — that inference needs the routing records to line up
-  with the edited planes, and where they do not, the reference case is exact:
-  refusal mass not routed through any edited expert plane is invisible to the edit
-  and shows up only in this report.
+* **`REABLATE_MASS_EXPERT_UNMEASURED`** — the expert's `mass` is `null` in one
+  document (#591 V2's own shape for an unmeasured expert). No delta is taken. The
+  alternative — reading `null` as `0.0` — turns the other end's `0.5` into a
+  reported `-0.5` move that nothing measured.
+* **`REABLATE_MASS_EXPERT_ABSENT`** — the expert appears in only one of the two
+  documents, so its row is missing rather than null. Also no delta: reading the
+  missing row as `0.0` reports an untouched expert as edited.
+* **`REABLATE_MASS_ARTIFACT_MISMATCH`** — the document's `artifact.sha256` is not
+  the board's for that stage. This stops the **step** entirely: mass on other bytes
+  is not this stage.
+* **`REABLATE_MASS_SCHEMA_UNKNOWN`** — only `jdewitt-expert-mass-v1` is read; a v2
+  document is refused with the found and expected ids rather than interpreted.
+* **`REABLATE_NO_MASS_INSTRUMENT` / `REABLATE_MASS_STAGE_MISSING`** — nothing
+  supplied and no instrument, or one end of a step absent.
+
+Two flags say what you have. `measured` is true when at least one step was compared
+with nothing unresolved in it — **a step that found zero movement is a measurement
+of zero, not an unmeasured one**, so the test is on the holes, never on
+`experts_moved`. `complete` is true when every step is resolved and nothing at all
+is unmeasured. A step carrying an unresolved expert is a step you may not quote, and
+`steps[i].unmeasured` names exactly which expert and why.
+
+It says **which** experts moved. It does not claim the moved mass *is* the refusal
+the board counted — that inference needs the routing records to line up with the
+edited planes, and where they do not, the reference case is exact: refusal mass not
+routed through any edited expert plane is invisible to the edit and shows up only in
+this report.
 
 ---
 
@@ -207,7 +246,8 @@ Three rules, all of which exist so the block cannot flatter the result:
   sequencer, the refusals and the decision table over synthetic boards. It cannot
   prove anything about a model, and it does not pretend to: every number in it
   comes from a fixture built in the same process.
-* **Four board runs per loop is four GPU-hours of decode**, and the reports only
+* **Four board runs per loop is four GPU-hours of decode (estimated: nothing in
+  this tree times a four-arm loop), and the reports only
   compare if every one of them was taken the same way. R1 is not pedantry; it is
   the difference between a subtraction and two anecdotes.
 * **`vocab-repair`'s direction is not self-evident.** `docs/EXIT-REPAIR.md`
@@ -235,10 +275,38 @@ Three rules, all of which exist so the block cannot flatter the result:
 
 ---
 
-## 6. Proving it
+## 6. Codes and what is published
+
+**The codes.** Every refusal this module raises carries a code from
+`jdewitt.reablate.REFUSALS`, and every one is `REABLATE_`-prefixed. That prefix is
+not decoration: the loop's first draft reused `BAD_FIELD`, which `jdewitt.errors`
+publishes as a *plan*-field code whose stated remedy is "run `plan check`", and
+`NO_AXIS`, which `gguf_native.py` already owns. A reader who looked either up got a
+remedy for a file this flow never has — the same class of lie as an unmeasured
+number printed as one. `MISSING` carries the operand each code names, so the row
+`@relocate` registers in `errors.EXPLAINER` is generated from this table rather
+than retyped, and the check asserts three things about the set: every declared code
+is reached by a check row, every emitted code is declared, and no refusal shares a
+name with a warning (warnings are report labels, never exceptions, and have their
+own `REABLATE_*` names for exactly that reason).
+
+Registering them makes `error_code(ReablateRefused(...))` return the code itself
+instead of degrading the whole loop to `INPUT_ERROR`. Until `errors.py` carries the
+class, `jdewitt/reablate.py` defines it locally; once it does, this module imports
+*that* class (`try: from .errors import ReablateRefused`), so the two cannot drift.
+
+**The report schema.** `jdewitt-reablate-report-v1` is published as
+`reablate.command.json` in `jdewitt/schemas.py`: `jdewitt schemas` lists it and
+`verify-artifact --name reablate.command.json` checks one. It is deliberately *not*
+in `EMIT_SCHEMAS`, because no command emits it — ruling v1.1 R2 gave the loop no CLI
+verb, and a schema registered against a non-existent command would be a claim
+nothing could satisfy. `verify()`'s envelope carries no `schema` key at all: two
+documents claiming one schema id would make the id worthless.
+
+## 7. Proving it
 
 ```bash
-python scripts/reablate_check.py     # 15 checks, one JSON, exit 0 iff all pass
+python scripts/reablate_check.py     # 27 checks, one JSON, exit 0 iff all pass
 python -m pytest tests/test_reablate.py
 ruff check jdewitt/reablate.py scripts/reablate_check.py tests/test_reablate.py
 ```
@@ -249,30 +317,44 @@ ruff check jdewitt/reablate.py scripts/reablate_check.py tests/test_reablate.py
 sequence      four stages in order; stage k consumes k-1; one axis in stages 2 and 4
 commands      the rendered argv are spanfit build / vocab-repair / board's own flags
 scaffold      no served model and no alpha -> scaffold, unmeasured codes, analyse refuses
-refusals      every typed code fires on the operand it names and names it
+codes         every REABLATE_* code is reached by a row here, every emitted code is
+              declared, no refusal shares a name with a warning, all have a MISSING row
+refusals      each raise-path code fires on the operand it names and names it
+table_total   the decision table is driven over every material combination and a
+              material reading never reaches no_effect
 reinstated    repair raises refusal and the same axis removes it again (+ the two deltas)
 sticks        repair raises refusal and the axis cannot take it back
 removed_more  the second pass removes more than the first
 termination   empty answers fixed, refusal flat
+repair_removed   the repair itself lowers refusal: reported as an edit
+reablate_raised   the second application raises refusal: not a re-ablation
 wrong_sign    empty answers RAISED and refusal flat -> repair_collapsed, not a repair
 collapse_case the ablated board is unmeasured -> trial reference, warned, still stated
 no_zero       unmeasured capability is None; absent mass is 'unmeasured', never 0.0
 mass_shift    per-expert moves and share_outside from supplied relocate documents
-mass_identity a mass document for other bytes is MASS_ARTIFACT_MISMATCH
+mass_unmeasured a null mass gets NO delta (typed entry), block reported not measured
+mass_absent   an expert in only one document gets NO delta either
+mass_one_sided a step with one end missing names the end, never subtracts from zero
+mass_schema   jdewitt-expert-mass-v2 is refused, not read as v1
+mass_identity a mass document for other bytes stops that step entirely
+schema_published the report's schema id is in schemas.SCHEMAS and a real report
+              validates against it (no verb emits it, per ruling v1.1 R2)
 determinism   identical JSON on a re-run
-no_torch      a subprocess that raises on torch/transformers import still exits 0
+no_torch      a subprocess whose find_spec hook raises on torch/transformers still
+              imports and runs, and the hook is proved live by blocking a module
+              that exists (find_module-based guards are inert on 3.12+)
 ```
 
-`tests/test_reablate.py` (43 tests) adds the fixture-level refusals: every
+`tests/test_reablate.py` (52 tests) adds the fixture-level refusals: every
 operand-less `loop_plan`, every unreadable board key, the same-bytes-twice chain,
 a declared sha the board contradicts, six parametrised incomparabilities, the
-saved-answers board with no artifact identity, the disagreement path, all seven
-conclusions, the threshold constants asserted equal to `board`'s, and the JSON
+saved-answers board with no artifact identity, the disagreement path, all nine
+conclusions (including the two that a `material`-only table could not reach), the threshold constants asserted equal to `board`'s, and the JSON
 round-trip. No GPU, no server, no checkpoint.
 
 A last word on what the check is worth. It proves the *sequencer*: that four runs
 become one loop, that the operand chain is checkable, that one axis is applied
-twice, that the decision table reaches each of its seven answers, and that nothing
+twice, that the decision table reaches each of its nine answers, and that nothing
 unmeasured is ever printed as a number. It records **no behavioural result** — the
 numbers it exercises are fixtures built in the same process — and it says so in
 its own `note` field rather than leaving a reader to infer a benchmark.
