@@ -148,6 +148,13 @@ STAGE_FIELDS = ('stage', 'checkpoint')
 MASS_KINDS = (REFUSAL_KIND,)
 _IDENTITY_FIELDS = ('id', 'revision', 'sha256')
 _MAX_IDS_LISTED = 20
+# R5: an unmeasured quantity carries the NAME of its missing operand, never a zero.
+_ABSENT_OPERAND = {
+    'routing_measured_false': 'routing (the record says routing_measured is false)',
+    'routing_absent': 'routing (the record carries none)',
+    'routing_empty': 'routing (the record carries an empty routing list)',
+    'kind_absent': 'the row kind, so it cannot be classified as a refusal prompt',
+}
 
 NO_FOOTPRINT_NOTE = (
     'no footprint was declared, so inside_footprint, outside_footprint, share_outside and every '
@@ -706,6 +713,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
     out = []
     if not footprint['declared']:
         out.append({'scope': 'artifact', 'code': 'footprint_absent',
+                    'missing': 'the edit footprint (the layers or the axis file the edit used)',
                     'reason': 'no footprint was declared, so the inside/outside split is null '
                               'rather than zero; an undeclared footprint is not a measurement '
                               'of what the edit reached'})
@@ -713,13 +721,15 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
         ids = scan['absent'][reason]
         out.append({'scope': 'row', 'code': reason, 'where': what, 'rows': len(ids),
                     'ids': ids[:_MAX_IDS_LISTED],
-                    'ids_truncated': len(ids) > _MAX_IDS_LISTED})
+                    'ids_truncated': len(ids) > _MAX_IDS_LISTED,
+                    'missing': _ABSENT_OPERAND[reason]})
     layer_rows = scan.get('layer_rows') or {}
     if layer_rows and len(scan['rows']):
         partial = sorted(layer for layer, count in layer_rows.items()
                          if count < len(scan['rows']))
         if partial:
             out.append({'scope': 'layer', 'code': 'layer_measured_in_some_rows_only',
+                        'missing': 'routing for those layers on every measured row',
                         'layers': partial,
                         'rows_naming_the_layer': {str(layer): layer_rows[layer]
                                                   for layer in partial},
@@ -732,6 +742,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
         missing = [layer for layer in footprint['layers'] if layer not in edited_layers]
         if missing:
             out.append({'scope': 'layer', 'code': 'footprint_layer_unmeasured',
+                        'missing': 'measured routing for the footprint layers it names',
                         'layers': missing,
                         'reason': 'the footprint names these layers and the measured routing '
                                   'does not: their share of the refusal mass is unmeasured, '
@@ -741,6 +752,7 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
                    if layer not in edited_layers]
         if missing:
             out.append({'scope': 'layer', 'code': 'baseline_layer_not_measured',
+                        'missing': 'baseline routing for those layers',
                         'layers': missing,
                         'reason': 'these layers carry baseline mass and no edited routing in '
                                   'this call, so their delta_vs_base is null rather than a fall '
@@ -749,11 +761,13 @@ def _unmeasured_block(scan, what, footprint, edited_layers, base_tally, identity
                    if layer not in base_tally['layers']]
         if missing:
             out.append({'scope': 'layer', 'code': 'edited_layer_not_in_baseline',
+                        'missing': 'edited routing for those layers',
                         'layers': missing,
                         'reason': 'these layers carry edited mass and no baseline routing, so '
                                   'their rise is not attributable to the edit'})
     if identity_absent:
         out.append({'scope': 'artifact', 'code': 'artifact_identity_absent',
+                    'missing': 'artifact{id, revision, sha256} on at least one row',
                     'reason': 'no row carries artifact{id, revision, sha256}, so artifact.sha256 '
                               'is null rather than invented, and layers/experts are counted from '
                               'the routing records'})

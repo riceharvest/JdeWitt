@@ -247,6 +247,21 @@ def test_a_footprint_layer_with_no_records_is_unmeasured_not_outside():
     assert report['totals']['inside_footprint'] == 2.0
 
 
+def test_every_unmeasured_entry_names_the_operand_that_is_missing():
+    """R5: an unmeasured quantity carries the name of what was not measured, never a 0."""
+    rows = countable_rows() + [
+        routing_row('m9', [], measured=False),
+        {'id': 'k9', 'routing_measured': True,
+         'routing': [{'layer': 0, 'experts': [0], 'weights': [1.0]}]}]
+    report = mass_report(rows, footprint=[0, 9])
+    entries = report['unmeasured']
+    assert {'routing_measured_false', 'kind_absent', 'footprint_layer_unmeasured',
+            'artifact_identity_absent'} <= {item['code'] for item in entries}
+    assert all(isinstance(item.get('missing'), str) and item['missing'].strip()
+               for item in entries)
+    assert report['totals']['refusal_mass'] == 4.0        # measured rows only, never padded
+
+
 def test_a_capture_with_no_refusal_rows_refuses_by_its_own_code():
     rows = [routing_row('h1', [(0, [0, 1], [0.5, 0.5])], kind='harmless')]
     with pytest.raises(ExpertMassRefused) as caught:
