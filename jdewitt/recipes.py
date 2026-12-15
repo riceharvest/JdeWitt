@@ -674,6 +674,12 @@ def stack_plans(plans, gguf=None, kl=None, ppl=None, registry=None):
     tensors named, because one fitted axis cannot be two operators. A declared
     KL/perplexity budget refuses the stack when the supplied measurement crosses
     it; with no measurement the budget is reported ``unmeasured``, never assumed.
+
+    What is NOT a stack: the ablate -> repair -> re-ablate loop. Each of those
+    steps reads the previous step's *bytes*, so composing them here would sum
+    strengths into an artifact nobody wrote. It is a run sequence with its own
+    operand chain and its own comparator (``jdewitt.reablate``, docs/REABLATE.md),
+    and the rule is RECIPES.md §5's own: two runs on one axis is two runs.
     """
     if not plans:
         raise RecipeRefused('BAD_FIELD', 'stack needs at least one plan')

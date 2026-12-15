@@ -16,13 +16,13 @@
   "extras": {
    "datasets": "present",
    "export": "present",
-   "fit": "partial",
+   "fit": "present",
    "test": "present",
-   "xpu": "absent"
+   "xpu": "present"
   },
   "modules": {
-   "accelerate": false,
-   "bitsandbytes": false,
+   "accelerate": true,
+   "bitsandbytes": true,
    "gguf": true,
    "google.protobuf": true,
    "huggingface_hub": true,
@@ -36,14 +36,14 @@
    "safetensors": true,
    "sentencepiece": true,
    "tokenizers": true,
-   "torch": false,
+   "torch": true,
    "transformers": true,
-   "triton": false,
+   "triton": true,
    "triton_xpu": false,
    "xdist": true
   },
   "platform": "linux",
-  "python": "3.14.8"
+  "python": "3.12.12"
  },
  "generated_by": "scripts/capability_matrix_check.py --write",
  "intents": [
@@ -218,7 +218,7 @@
    "id": "cmd:discover-graph",
    "intent": "decide",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit absent here",
+   "limitation": "runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit"
    ],
@@ -239,10 +239,8 @@
    "schema_enforced": false,
    "summary": "Trace one probe forward on a HF model and list every module whose output is added into the residual stream, reconciled against the name registry (needs the fit extra; no weights are edited)",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -380,7 +378,7 @@
    "id": "cmd:inspect",
    "intent": "decide",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit, module:torch absent here",
+   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -396,11 +394,8 @@
    "schema_enforced": false,
    "summary": "Inspect model architecture without loading weights",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -994,6 +989,7 @@
     "docs/GGUF-NATIVE.md",
     "docs/HUB-CENSUS.md",
     "docs/PLAN-NEXT.md",
+    "docs/RELOCATION.md",
     "docs/ROADMAP.md",
     "docs/ROUTE-GUIDE.md",
     "docs/SAE-COMPUTE-PLAN.md",
@@ -1024,7 +1020,7 @@
    "id": "cmd:capture",
    "intent": "direction",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit, module:torch absent here",
+   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:jinja2",
@@ -1058,11 +1054,8 @@
    "schema_enforced": false,
    "summary": "Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape (or by a --preset scorer) ...",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -1368,6 +1361,7 @@
     "PRESETS.md",
     "RANKK.md",
     "README.md",
+    "docs/AGENT-FIRST.md",
     "docs/EVIDENCE-CLAIMS.md",
     "docs/NULLSPACE-MODES.md",
     "docs/RDO-OPTIMISER.md",
@@ -1582,7 +1576,7 @@
    "id": "cmd:train",
    "intent": "direction",
    "lab": true,
-   "limitation": "not usable on this interpreter: extra:fit, module:torch absent here",
+   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -1600,11 +1594,8 @@
    "schema_enforced": false,
    "summary": "Train local B70 SFT/DPO edit factors; output is unvalidated",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -1653,9 +1644,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -1667,6 +1656,7 @@
    ],
    "command": "python -m jdewitt.methodparity.lab",
    "documented_in": [
+    "docs/AGENT-FIRST.md",
     "docs/METHOD-PARITY.md",
     "docs/ROUTE-GUIDE.md"
    ],
@@ -1675,8 +1665,8 @@
     "jdewitt.methods.method_catalog()",
     "verification/p6-method-lab/report.json",
     "sources: https://arxiv.org/abs/2502.17420",
-    "docs/METHOD-PARITY.md",
-    "docs/ROUTE-GUIDE.md"
+    "docs/AGENT-FIRST.md",
+    "docs/METHOD-PARITY.md"
    ],
    "id": "method:cones",
    "intent": "direction",
@@ -1739,9 +1729,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -1780,11 +1768,8 @@
    "status": "implemented",
    "summary": "dpo: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -1833,9 +1818,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -1883,9 +1866,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -1932,9 +1913,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -1981,9 +1960,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -2032,6 +2009,7 @@
    ],
    "command": "python -m jdewitt.methodparity.lab",
    "documented_in": [
+    "docs/AGENT-FIRST.md",
     "docs/METHOD-PARITY.md",
     "docs/ROUTE-GUIDE.md"
    ],
@@ -2039,8 +2017,8 @@
    "evidence": [
     "jdewitt.methods.method_catalog()",
     "verification/p6-method-lab/report.json",
-    "docs/METHOD-PARITY.md",
-    "docs/ROUTE-GUIDE.md"
+    "docs/AGENT-FIRST.md",
+    "docs/METHOD-PARITY.md"
    ],
    "id": "method:reextract",
    "intent": "direction",
@@ -2092,11 +2070,8 @@
    "status": "implemented",
    "summary": "sft: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -2145,9 +2120,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -2159,6 +2132,7 @@
    ],
    "command": "none",
    "documented_in": [
+    "docs/AGENT-FIRST.md",
     "docs/METHOD-PARITY.md",
     "docs/ROUTE-GUIDE.md"
    ],
@@ -2166,8 +2140,8 @@
    "evidence": [
     "jdewitt.methods.method_catalog()",
     "verification/p6-method-lab/report.json",
-    "docs/METHOD-PARITY.md",
-    "docs/ROUTE-GUIDE.md"
+    "docs/AGENT-FIRST.md",
+    "docs/METHOD-PARITY.md"
    ],
    "id": "method:sra",
    "intent": "direction",
@@ -2232,9 +2206,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -2246,6 +2218,7 @@
    ],
    "command": "python -m jdewitt.methodparity.lab",
    "documented_in": [
+    "docs/AGENT-FIRST.md",
     "docs/METHOD-PARITY.md",
     "docs/ROUTE-GUIDE.md",
     "docs/WRITEBACK-APPLY-FOOTPRINT.md"
@@ -2255,8 +2228,8 @@
     "jdewitt.methods.method_catalog()",
     "verification/p6-method-lab/report.json",
     "sources: https://github.com/p-e-w/heretic/issues/217",
-    "docs/METHOD-PARITY.md",
-    "docs/ROUTE-GUIDE.md"
+    "docs/AGENT-FIRST.md",
+    "docs/METHOD-PARITY.md"
    ],
    "id": "method:transport",
    "intent": "direction",
@@ -2319,9 +2292,7 @@
    "surface": "method",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -3189,7 +3160,7 @@
    "id": "cmd:tree-ranker-audit",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit, module:torch absent here",
+   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -3207,11 +3178,8 @@
    "schema_enforced": false,
    "summary": "Held-out refusal/evasion/broken-output false-confidence audit on B70",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -3286,7 +3254,7 @@
    "id": "cmd:tree-ranker-train",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit, module:torch absent here",
+   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -3304,11 +3272,8 @@
    "schema_enforced": false,
    "summary": "Train and calibrate the pairwise behavior ranker on B70; no test split",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit",
-    "module:torch"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -4537,7 +4502,7 @@
    "id": "cmd:quickstart",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server, extra:fit, module:torch absent here; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server",
     "extra:export",
@@ -4574,9 +4539,7 @@
    "surface": "cli",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -4646,6 +4609,7 @@
    "dispatch": "branch",
    "documented_in": [
     "README.md",
+    "docs/AGENT-FIRST.md",
     "docs/BENCH.md",
     "docs/COMPETITOR-PARITY.md",
     "docs/PHASE3-INTEGRATION.md",
@@ -4660,7 +4624,7 @@
     "jdewitt/answers.py",
     "jdewitt/architectures.py",
     "README.md",
-    "docs/BENCH.md"
+    "docs/AGENT-FIRST.md"
    ],
    "handler_modules": [
     "answers",
@@ -4702,7 +4666,7 @@
    "id": "cmd:run",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server, extra:fit, module:torch absent here; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server",
     "extra:export",
@@ -4740,9 +4704,7 @@
    "surface": "cli",
    "usable_now": false,
    "uses_missing": [
-    "external:llama-server",
-    "extra:fit",
-    "module:torch"
+    "external:llama-server"
    ]
   },
   {
@@ -4849,7 +4811,7 @@
    "id": "cmd:serve-hf",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: extra:fit absent here",
+   "limitation": "runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit"
    ],
@@ -4879,10 +4841,8 @@
    "schema_enforced": false,
    "summary": "Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...",
    "surface": "cli",
-   "usable_now": false,
-   "uses_missing": [
-    "extra:fit"
-   ]
+   "usable_now": true,
+   "uses_missing": []
   },
   {
    "artifact_in": [
@@ -5434,7 +5394,9 @@
     "docs/CPU-VERIFY.md",
     "docs/PLAN-NEXT.md",
     "docs/RDO-OPTIMISER.md",
+    "docs/REABLATE.md",
     "docs/REASONING-ON.md",
+    "docs/RELOCATION.md",
     "docs/ROUTE-GUIDE.md",
     "docs/RUNNING-ROADMAP.md"
    ],
@@ -6493,6 +6455,7 @@
     "docs/CPU-VERIFY.md",
     "docs/PHASE3-INTEGRATION.md",
     "docs/PLAN-NEXT.md",
+    "docs/REABLATE.md",
     "docs/ROUTE-GUIDE.md",
     "docs/WRITEBACK-APPLY-FOOTPRINT.md"
    ],
@@ -6561,6 +6524,7 @@
     "PUBLISH.md",
     "docs/HUB-CENSUS.md",
     "docs/PLAN-NEXT.md",
+    "docs/RELOCATION.md",
     "docs/ROADMAP.md"
    ],
    "evidence": [
@@ -6832,6 +6796,7 @@
     "README.md",
     "docs/EXIT-REPAIR.md",
     "docs/PHASE3-INTEGRATION.md",
+    "docs/REABLATE.md",
     "docs/ROUTE-GUIDE.md"
    ],
    "evidence": [
@@ -8810,7 +8775,6 @@
     "README.md",
     "RECIPES.md",
     "TRACE.md",
-    "docs/AGENT-FIRST.md",
     "docs/COMPETITIVE-AUDIT-2026-12.md",
     "docs/COMPETITOR-ISSUE-MAP.md",
     "docs/CPU-QUEUE.md",
@@ -8896,6 +8860,7 @@
    "dispatch": "branch",
    "documented_in": [
     "README.md",
+    "docs/AGENT-FIRST.md",
     "docs/METHOD-PARITY.md",
     "docs/PHASE3-INTEGRATION.md",
     "docs/PROCESS_STATUS.md",
@@ -8906,12 +8871,13 @@
    "evidence": [
     "jdewitt commands (live parser)",
     "jdewitt/architectures.py",
-    "jdewitt/errors.py",
+    "jdewitt/dispatch.py",
     "README.md",
-    "docs/METHOD-PARITY.md"
+    "docs/AGENT-FIRST.md"
    ],
    "handler_modules": [
     "architectures",
+    "dispatch",
     "errors",
     "layouts",
     "methods"
@@ -8922,15 +8888,18 @@
    "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
    "needs": [],
    "needs_when_path_taken": [
+    "module:methodparity",
     "module:torch"
    ],
    "operates_on": [
     "none"
    ],
-   "path_flags": [],
+   "path_flags": [
+    "write_doc"
+   ],
    "required_flags": [],
    "schema_enforced": true,
-   "summary": "List implemented and researched methods as JSON, no model loads",
+   "summary": "List implemented and researched methods as JSON, no model loads, with HOW to run each row today (reachable_by), what it needs and when it refuses; --runnable keeps only the rows this interpreter can ...",
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
@@ -8945,7 +8914,8 @@
    "documented_in": [
     "README.md",
     "docs/CPU-QUEUE.md",
-    "docs/PLAN-NEXT.md"
+    "docs/PLAN-NEXT.md",
+    "docs/REABLATE.md"
    ],
    "evidence": [
     "jdewitt commands (live parser)",
@@ -8974,6 +8944,135 @@
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
+  },
+  {
+   "artifact_in": [
+    "axes",
+    "corpus",
+    "gguf",
+    "hf-checkpoint",
+    "plan",
+    "records",
+    "report"
+   ],
+   "artifact_out": [
+    "axes"
+   ],
+   "command": "python -m jdewitt.cli method",
+   "dispatch": "branch",
+   "documented_in": [
+    "ATTRIBUTION.md",
+    "PLUGINS.md",
+    "RECIPES.md",
+    "docs/AGENT-FIRST.md",
+    "docs/DEFLECTION-TAXONOMY.md",
+    "docs/RDO-OPTIMISER.md",
+    "docs/RELEASE-REPRO-AUDIT.md",
+    "docs/agent-and-methods.md",
+    "docs/automatic-selection.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/architectures.py",
+    "jdewitt/dispatch.py",
+    "ATTRIBUTION.md",
+    "PLUGINS.md"
+   ],
+   "handler_modules": [
+    "architectures",
+    "dispatch",
+    "errors",
+    "layouts",
+    "methods"
+   ],
+   "id": "cmd:method",
+   "intent": "unclassified",
+   "lab": true,
+   "limitation": "needs nothing installed; mandatory: method",
+   "needs": [],
+   "needs_when_path_taken": [
+    "module:methodparity",
+    "module:torch"
+   ],
+   "operates_on": [
+    "container",
+    "corpus",
+    "plan",
+    "report",
+    "weights"
+   ],
+   "path_flags": [
+    "config",
+    "gguf",
+    "lab_out",
+    "matrix",
+    "moe_axes",
+    "out",
+    "records",
+    "suite"
+   ],
+   "required_flags": [
+    "method"
+   ],
+   "schema_enforced": true,
+   "summary": "Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
+   "artifact_in": [
+    "gguf"
+   ],
+   "artifact_out": [
+    "report"
+   ],
+   "command": "python -m jdewitt.cli relocate",
+   "dispatch": "branch",
+   "documented_in": [
+    "docs/REABLATE.md",
+    "docs/RELOCATION.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/answers.py",
+    "jdewitt/data.py",
+    "docs/REABLATE.md",
+    "docs/RELOCATION.md"
+   ],
+   "handler_modules": [
+    "answers",
+    "data",
+    "errors",
+    "evaluation",
+    "expertmass",
+    "nextsteps",
+    "scoring"
+   ],
+   "id": "cmd:relocate",
+   "intent": "unclassified",
+   "lab": false,
+   "limitation": "needs nothing installed; mandatory: --base, --edited",
+   "needs": [],
+   "needs_when_path_taken": [],
+   "operates_on": [
+    "report",
+    "weights"
+   ],
+   "path_flags": [
+    "base",
+    "edited",
+    "out"
+   ],
+   "required_flags": [
+    "--base",
+    "--edited"
+   ],
+   "schema_enforced": true,
+   "summary": "Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
   }
  ],
  "schema": "capability-matrix/1",
@@ -8992,7 +9091,7 @@
   "buried": {
    "behind_a_binary": 24,
    "behind_an_extra": 22,
-   "lab_only": 6,
+   "lab_only": 7,
    "no_dispatch_branch": 1,
    "not_documented": 27,
    "script_only": 1
@@ -9008,23 +9107,24 @@
    "revert": 3,
    "search": 20,
    "self": 6,
-   "track": 8
+   "track": 8,
+   "unclassified": 2
   },
   "by_surface": {
    "architecture": 2,
-   "cli": 142,
+   "cli": 144,
    "method": 18,
    "script": 1
   },
-  "documented": 136,
+  "documented": 138,
   "external_binary": 24,
-  "lab_only": 6,
+  "lab_only": 7,
   "needs_an_extra": 22,
-  "not_usable_now": 34,
-  "plain_install": 128,
-  "rows": 163,
+  "not_usable_now": 25,
+  "plain_install": 130,
+  "rows": 165,
   "undocumented": 27,
-  "usable_now": 129
+  "usable_now": 140
  },
  "surfaces": {
   "architectures": {
@@ -9042,7 +9142,7 @@
    },
    "total": 31
   },
-  "commands": 142,
+  "commands": 144,
   "dispatch_without_modules": [],
   "else_branch_modules": [
    "data",
@@ -9087,6 +9187,11 @@
     "command": "{py} scripts/help_audit.py",
     "group": "core",
     "name": "help_audit"
+   },
+   {
+    "command": "{py} -m jdewitt.cli methods --parity",
+    "group": "core",
+    "name": "method_reachability"
    },
    {
     "command": "{py} scripts/evidence_map.py --check",
@@ -9144,6 +9249,16 @@
     "name": "behavioral_smoke"
    },
    {
+    "command": "{py} scripts/relocate_check.py",
+    "group": "core",
+    "name": "relocate_check"
+   },
+   {
+    "command": "{py} scripts/code_registry_check.py",
+    "group": "core",
+    "name": "code_registry"
+   },
+   {
     "command": "{py} -m jdewitt.methodparity.report_doc --check",
     "group": "core",
     "name": "methodparity_report"
@@ -9177,6 +9292,11 @@
     "command": "{py} scripts/readme_verbatim.py",
     "group": "core",
     "name": "readme_verbatim"
+   },
+   {
+    "command": "{py} scripts/reablate_check.py",
+    "group": "core",
+    "name": "reablate_check"
    },
    {
     "command": "{py} scripts/release_repro_audit.py --all --json",
@@ -9231,6 +9351,7 @@
    "judge-ensemble",
    "layerprobe",
    "layout-fixtures",
+   "method",
    "methods",
    "nf4-edit",
    "patching",
@@ -9247,6 +9368,7 @@
    "release-certify",
    "release-diff",
    "release-matrix",
+   "relocate",
    "reprobe",
    "route",
    "run-doctor",
@@ -9275,7 +9397,9 @@
   "scripts_only": [
    "scripts/p5_sae_sweep.py"
   ],
-  "unclassified_path_arguments": [],
+  "unclassified_path_arguments": [
+   "methods --write_doc"
+  ],
   "undeclared_extra_claims": []
  }
 }
