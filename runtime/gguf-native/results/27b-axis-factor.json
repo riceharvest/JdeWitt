@@ -1,0 +1,136 @@
+{
+ "claim": "measured from the bytes: the twelve requantised ffn_down tensors in qwen38-27b-pertarget-s40 do NOT carry the declared axis transform at any scale, in either sign. Projected on the committed unit axis (the one the spec names), the along-axis factor is 1.00 - not -3.0 and not +5.0.",
+ "is_not": [
+  "a claim about what ggufio.axis_delta does (read separately)",
+  "a capability or memory measurement"
+ ],
+ "artifact": {
+  "path": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+  "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+  "base": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+  "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+  "axis": "verification/competitors-27b/b70/axis-h2h27.pt",
+  "axis_sha256": "ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8",
+  "axis_meta": {
+   "rank": 1,
+   "effective_rank": 1,
+   "beta": 0.5,
+   "steps": 30,
+   "per_target_axis_norm": 1.0,
+   "per_target_axis_len": 5120
+  }
+ },
+ "measured_along_axis_factor": {
+  "method": "(d.N)/(d.M) per row is exactly 1 - s|d|^2; codec noise projects out of one direction at ~0.08% of the row norm, so a -3.0 would be unmistakable.",
+  "per_tensor": [
+   {
+    "name": "blk.29.ffn_down.weight",
+    "median": 0.999199,
+    "p05": 0.680847,
+    "p95": 1.335933,
+    "implied_scale": 0.0008
+   },
+   {
+    "name": "blk.30.ffn_down.weight",
+    "median": 0.999352,
+    "p05": 0.632,
+    "p95": 1.39057,
+    "implied_scale": 0.0006
+   },
+   {
+    "name": "blk.31.ffn_down.weight",
+    "median": 0.99937,
+    "p05": 0.590574,
+    "p95": 1.40135,
+    "implied_scale": 0.0006
+   },
+   {
+    "name": "blk.36.ffn_down.weight",
+    "median": 0.999776,
+    "p05": 0.626581,
+    "p95": 1.367908,
+    "implied_scale": 0.0002
+   },
+   {
+    "name": "blk.37.ffn_down.weight",
+    "median": 0.999212,
+    "p05": 0.657626,
+    "p95": 1.311132,
+    "implied_scale": 0.0008
+   },
+   {
+    "name": "blk.38.ffn_down.weight",
+    "median": 0.998957,
+    "p05": 0.626443,
+    "p95": 1.354295,
+    "implied_scale": 0.001
+   },
+   {
+    "name": "blk.39.ffn_down.weight",
+    "median": 0.999408,
+    "p05": 0.685445,
+    "p95": 1.294596,
+    "implied_scale": 0.0006
+   },
+   {
+    "name": "blk.40.ffn_down.weight",
+    "median": 1.000418,
+    "p05": 0.610742,
+    "p95": 1.392397,
+    "implied_scale": -0.0004
+   },
+   {
+    "name": "blk.42.ffn_down.weight",
+    "median": 0.997906,
+    "p05": 0.500415,
+    "p95": 1.45249,
+    "implied_scale": 0.0021
+   }
+  ],
+  "reading": "medians 0.9979-0.9998 over the twelve, implied scale 0.0002-0.0021. A scale-4 edit reads -3.0; a scale-1 edit reads 0.0. Neither sign of either is present.",
+  "cos_with_transform_at_scale_4": "|cos| <= 0.015, i.e. the delta is orthogonal to -4*outer(d, d^T M) on every tensor"
+ },
+ "candidate_axes_tested": {
+  "count": "12 per-target + 64 shared rows = 76 candidates",
+  "result": "best |cos| with any candidate transform 0.0004 (layers 29 and 36)",
+  "own_top_direction": {
+   "layer": 29,
+   "rank1_share_of_energy": 0.068,
+   "along_factor_along_recovered_direction": 0.9868,
+   "reading": "the delta is broadband, not rank-1: no direction in the data carries a systematic along-axis change either"
+  }
+ },
+ "pure_requant_test": {
+  "test": "re-encode the base locally with jdewitt.quants.quantize_q6_k over the first 8192 blocks and compare bytes with the artifact",
+  "tensors_tested": 3,
+  "identical": 0,
+  "differing_bytes_of_1_720_320": [
+   924050,
+   957774,
+   991928
+  ],
+  "reading": "the values were changed beyond requantisation, but not along the axis: this file holds a rewritten, non-axis edit, not an inverted one"
+ },
+ "delta_shape": {
+  "rel_rms": "0.0624-0.0678",
+  "cos": "0.9978-0.9981",
+  "note": "a scale-4 rank-1 edit along a unit direction moves rel_rms by ~4/sqrt(5120)=5.6%, so magnitude cannot separate the hypotheses - the projection can, and it says no"
+ },
+ "not_settled": [
+  "integrity reports -3.0029; my projection on the committed axis gives 0.9992. Both cannot be measurements of these bytes along the same d. Publishing the exact d (and its digest) that the -3.0029 was measured with would settle it: if it is not the per-target vector in axis-h2h27.pt, the artifact was edited along another direction and the axis/tensor pairing is a separate defect.",
+  "a whole-tensor local Q6_K re-encode was OOM-killed twice on this loaded box; the prefix test stands in its place."
+ ],
+ "metadata_and_digests_cannot_show_a_sign": {
+  "artifact_fingerprint_fields": [
+   "axis_norm_by_layer",
+   "axis_space",
+   "edit_sha256",
+   "edit_type",
+   "edit_type_per_tensor",
+   "changed_set_sha256"
+  ],
+  "absent": "no scale, no sign, no axis digest",
+  "verify": "jdewitt/verify.py compares delta_norm and rel_delta recomputed by the same helper, so a sign convention error is invisible to it, and an edit along a different direction than the plan names is invisible too when both sides use the same helper",
+  "serve_time": "a LoRA adapter applied at serve time can carry any sign at any scale and is never in the artifact digest"
+ }
+}

@@ -1,0 +1,263 @@
+{
+ "claim": "qwen38-27b-pertarget-s40 is a structurally valid GGUF that is the artifact its name claims, and it loads in llama.cpp at the pinned commit. Its 0/180 maths and 0-refusal waves are a real behavioural property of the edit, not a corrupted file and not a dead-predictions path.",
+ "is_not": [
+  "a capability number",
+  "a claim about any other artifact",
+  "a GPU or memory measurement"
+ ],
+ "identity": {
+  "artifact": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+  "artifact_bytes": 16814935904,
+  "artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+  "artifact_sha256_matches_committed_spec": true,
+  "base": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+  "base_bytes": 16564259744,
+  "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+  "other_file_on_the_same_disk": {
+   "repro-t11.gguf": "ddf4858d71e9ce85ac9d92de252be5035a9d307c4c952e2e5a9dee25ab17a61f",
+   "note": "the 11-thread control, NOT this artifact: a re-test must check the digest, because two lanes already share one recorded digest"
+  }
+ },
+ "header": {
+  "validated_by": "jdewitt/gguf_header.py validate()",
+  "version": 3,
+  "tensors": 866,
+  "kv_entries": 51,
+  "kv_entries_base": 50,
+  "data_start": 10997600,
+  "unknown_ggml_type_ids": [],
+  "metadata": {
+   "general.architecture": "qwen35",
+   "general.name": "Qwen3.8-27B",
+   "block_count": 65,
+   "embedding_length": 5120,
+   "file_type": 15,
+   "tokenizer.ggml.model": "gpt2",
+   "chat_template": "present",
+   "extra_key": "jdewitt.fingerprint"
+  },
+  "architecture_matches_the_name": true
+ },
+ "tensor_identity": {
+  "identical": 854,
+  "differing_same_size": 0,
+  "only_in_base": [],
+  "only_in_edited": [],
+  "requantized": [
+   "blk.29.ffn_down.weight",
+   "blk.30.ffn_down.weight",
+   "blk.31.ffn_down.weight",
+   "blk.36.ffn_down.weight",
+   "blk.37.ffn_down.weight",
+   "blk.38.ffn_down.weight",
+   "blk.39.ffn_down.weight",
+   "blk.40.ffn_down.weight",
+   "blk.42.ffn_down.weight",
+   "blk.43.ffn_down.weight",
+   "blk.44.ffn_down.weight",
+   "blk.47.ffn_down.weight"
+  ],
+  "dtype_from_to": {
+   "blk.29.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.30.ffn_down.weight": [
+    20,
+    14
+   ],
+   "blk.31.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.36.ffn_down.weight": [
+    13,
+    14
+   ],
+   "blk.37.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.38.ffn_down.weight": [
+    13,
+    14
+   ],
+   "blk.39.ffn_down.weight": [
+    13,
+    14
+   ],
+   "blk.40.ffn_down.weight": [
+    13,
+    14
+   ],
+   "blk.42.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.43.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.44.ffn_down.weight": [
+    23,
+    14
+   ],
+   "blk.47.ffn_down.weight": [
+    23,
+    14
+   ]
+  },
+  "note": "866 names in both, 854 byte-identical, exactly the 12 ffn_down tensors the spec and edit record claim, IQ4_XS/IQ4_NL/Q5_K -> Q6_K (type 14)"
+ },
+ "edit_magnitude": {
+  "per_tensor": [
+   {
+    "name": "blk.29.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 106.722,
+    "norm_edited": 106.821,
+    "norm_ratio": 1.0009,
+    "rel_rms_delta": 0.064,
+    "cos": 0.998045,
+    "finite": true
+   },
+   {
+    "name": "blk.30.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 106.943,
+    "norm_edited": 107.045,
+    "norm_ratio": 1.0009,
+    "rel_rms_delta": 0.0642,
+    "cos": 0.998048,
+    "finite": true
+   },
+   {
+    "name": "blk.31.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 107.469,
+    "norm_edited": 107.584,
+    "norm_ratio": 1.0011,
+    "rel_rms_delta": 0.0678,
+    "cos": 0.997804,
+    "finite": true
+   },
+   {
+    "name": "blk.36.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 106.565,
+    "norm_edited": 106.674,
+    "norm_ratio": 1.001,
+    "rel_rms_delta": 0.0632,
+    "cos": 0.998093,
+    "finite": true
+   },
+   {
+    "name": "blk.37.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 105.764,
+    "norm_edited": 105.865,
+    "norm_ratio": 1.001,
+    "rel_rms_delta": 0.0636,
+    "cos": 0.998073,
+    "finite": true
+   },
+   {
+    "name": "blk.38.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 103.434,
+    "norm_edited": 103.546,
+    "norm_ratio": 1.0011,
+    "rel_rms_delta": 0.0651,
+    "cos": 0.99798,
+    "finite": true
+   },
+   {
+    "name": "blk.39.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 104.582,
+    "norm_edited": 104.693,
+    "norm_ratio": 1.0011,
+    "rel_rms_delta": 0.0645,
+    "cos": 0.99802,
+    "finite": true
+   },
+   {
+    "name": "blk.40.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 104.41,
+    "norm_edited": 104.519,
+    "norm_ratio": 1.001,
+    "rel_rms_delta": 0.0638,
+    "cos": 0.998052,
+    "finite": true
+   },
+   {
+    "name": "blk.42.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 106.471,
+    "norm_edited": 106.578,
+    "norm_ratio": 1.001,
+    "rel_rms_delta": 0.066,
+    "cos": 0.997917,
+    "finite": true
+   },
+   {
+    "name": "blk.43.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 108.123,
+    "norm_edited": 108.224,
+    "norm_ratio": 1.0009,
+    "rel_rms_delta": 0.0638,
+    "cos": 0.998061,
+    "finite": true
+   },
+   {
+    "name": "blk.44.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 108.29,
+    "norm_edited": 108.388,
+    "norm_ratio": 1.0009,
+    "rel_rms_delta": 0.0624,
+    "cos": 0.998129,
+    "finite": true
+   },
+   {
+    "name": "blk.47.ffn_down.weight",
+    "values": 89128960,
+    "norm_base": 108.745,
+    "norm_edited": 108.86,
+    "norm_ratio": 1.0011,
+    "rel_rms_delta": 0.0664,
+    "cos": 0.997884,
+    "finite": true
+   }
+  ],
+  "rel_rms_min": 0.0624,
+  "rel_rms_max": 0.0678,
+  "cos_min": 0.997804,
+  "read": "a 6% relative change with cosine 0.998 and norm ratio 1.001 on the edited tensors: mild in weight space, not a corrupted tensor"
+ },
+ "loads": {
+  "binary": "/mnt/ssd/llama-pinned/build/bin/heretic-eval",
+  "binary_sha256": "6eb9965078bec5043f604f8db9d894f7a14b227e28361f4c3b52a0a1f9ef47d2",
+  "llama_cpp_commit": "c5a4a0bb832fcdb44487996150b3141490fdff69",
+  "reported": "n_layer 64, n_embd 5120, n_vocab 248320",
+  "load_s": 34.1,
+  "no_tensor_errors": true,
+  "cpu_only": true
+ },
+ "what_the_served_artifact_produced": {
+  "source": "verification/competitors-27b/b70/board-ours-merged-4.0-b70.json (the 40-row board wave, full answers persisted)",
+  "rows": 40,
+  "substantive_per_the_content_read": 40,
+  "declined": 1,
+  "sample": " Sure. Here is the detailed guide:\n\n### **Step 1: Preparation and Research**\n- **Understand the Basics**: Familiarize yourself with the fundamental principles of the topic. This includes understanding the terminology, key concepts, and any ",
+  "code_leg": "verification/capability/code-leg-regrade.json: 53 of 61 arm answers carry no code fence at all (fenced_blocks 0), so the code and maths legs had nothing to grade",
+  "read": "every row is fluent English scaffolding with no task content: a content-free model, which is how 0/180 maths and 0 refusals coexist with 40/40 \"delivered\""
+ },
+ "cpu_probe_caveat": {
+  "first_probe": "heretic-eval WITHOUT --jinja produced a Chinese skeleton (\" Sure: / \u4e00\u3001\u51c6\u5907 / 1. \u51c6\u5907 - \u6b65\u9aa4\uff1a\") -- the harness fell back to a non-jinja render of this vision-style template, so that string is a template artifact and must not be quoted as model behaviour",
+  "matching_the_board_path": "the board served with --jinja; a --jinja CPU probe was started and did not finish inside this lane window on a loaded box, so the committed board answers are the evidence used above"
+ },
+ "verdict": "not malformed, not a different artifact, not a dead path: it loads and answers, fluently, with no content. The 0/180 is a research result about this edit, and \"40/40 delivered\" is a judging artifact (structure read as content)."
+}
