@@ -48,7 +48,7 @@ is the only thing that writer has ever produced — and the report says `mode_fr
 rather than pretending the file said so.
 
 `glp.mode` anything other than `"project"` (including `"additive"`, a future `"steer"`, or an
-empty string) is refused with `GLP_MODE_UNSUPPORTED`, and the refusal carries the mode, the hook
+empty string) is refused with `GLP_MODE_NOT_PROJECT`, and the refusal carries the mode, the hook
 point and the path. A mode without its hook point names no operator, so both travel.
 
 ## 2. The catalogue row
@@ -62,6 +62,8 @@ point and the path. A mode without its hook point names no operator, so both tra
               "https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40"],
   "full_model_b70_verified": false,
   "entrypoint": "glp emit|apply|bake",
+  "reachable_by": {"emit": "jdewitt glp emit", "apply": "jdewitt glp apply",
+                   "bake": "jdewitt glp bake"},
   "limitation": "Needs a conformant reader: … It CANNOT be verified byte-wise: … It is NOT a
                  weight edit: … And on THIS tree the artifact's own hook point
                  (glp.hook_point=\"hc_fold_pre_engram\") is refused, not approximated …"
@@ -74,6 +76,26 @@ catalogue has always meant "an edit path that writes bytes"; GLP writes none. It
 is not a fitted-direction method. The catalogue gains a `runtime_methods` block saying what the
 status means and which guard enforces it, and `not_verified` gains the honest gap: no run in this
 tree scores a GLP container on a live checkpoint.
+
+### 2.1 The door this row opens, and what it needs
+
+A catalogue row is a claim that a command exists, so the row names its door and what stands in
+front of it — `methods --parity` fails a row that publishes `entrypoint: "run"`, because `run` is
+the generic verb the projection families share and not a method-specific command:
+
+| verb | `reachable_by` | `needs` |
+| --- | --- | --- |
+| `emit` | `jdewitt glp emit` | a fitted PER-LAYER axis (`.npy`/`.npz`/`.json`; `.pt` needs the fit extra). No model, no server, no GPU, no records. |
+| `apply` | `jdewitt glp apply` | a conformant reader AND a placeable hook point: `serve-hf` on the checkpoint (fit extra) and `glp.hook_point="decoder_block_output"`. The artifact's own `hc_fold_pre_engram` is refused, so a published GLP file cannot be run here. |
+| `bake` | `jdewitt glp bake` | the GGUF artifact plus the container. **No torch** — the plan and the two write steps it names are numpy + gguf, measured in an interpreter with no usable torch build. llama-server + capture records are what a *score* is missing. |
+
+The typed refusals live in `jdewitt/glp.py` next to the reader that raises them
+(`GlpRefused`: `GLP_MODE_NOT_PROJECT`, `GLP_MODE_MISMATCH`, `GLP_SPEC_VERSION`,
+`GLP_HOOK_POINT_UNSUPPORTED`, `GLP_LAYER_IDS`, `GLP_DIRECTION_INVALID`, `GLP_ALPHA_INVALID`,
+`GLP_CONTAINER_UNREADABLE`, `GLP_USAGE_INVALID`) rather than in the shared `jdewitt/errors.py`
+vocabulary, so a parallel edit to that file cannot conflict with this slice. The two rows
+`errors.EXPLAINER` should carry ship as `jdewitt.glp.EXPLAINERS` for its owner to merge; the codes
+are on every refusal envelope either way, and `GLP_MODE_MISMATCH` is never `INPUT_ERROR`.
 
 ## 3. The container, and the hook point this tree can and cannot place
 

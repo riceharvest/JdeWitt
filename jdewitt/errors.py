@@ -70,24 +70,6 @@ EXPLAINER = {
                         'tensor: `python -m jdewitt.spanfit targets --gguf-in <artifact>` and '
                         '`architectures`. Do not retry with another tensor name; the checkpoint and '
                         'the edit footprint have to agree on the hidden width first.'},
-    'GLP_MODE_MISMATCH': {
-        'meaning': 'A GLP container was handed to the wrong reader. `glp.mode="project"` is '
-                   'the projective operator `h <- h - alpha (h.d) d` at a declared hook point; '
-                   'reading it as an additive direction (`h <- h + v`, a weight projection) is a '
-                   'different operator that raises no error and produces wrong output.',
-        'agent_action': 'Do not convert the file to make it fit, and do not re-run the additive '
-                        'command. Use the verb that matches the mode: `jdewitt glp apply` (runtime '
-                        'arm) or `jdewitt glp bake` (weight plan) for a projective container, and '
-                        'the plain `--axes` / `export-lora --axis` path only for a container whose '
-                        'mode is `additive`.'},
-    'GLP_MODE_UNSUPPORTED': {
-        'meaning': 'The container states an operator this reader does not implement '
-                   '(`glp.mode` is something other than "project"), or it is a `glp.*` file with '
-                   'no mode at all. A mode travels with the data precisely because the bytes '
-                   'alone cannot say which operation they want.',
-        'agent_action': 'Read `glp.mode` and `glp.hook_point` from the refusal facts. If the mode '
-                        'is real but unimplemented, this is the end of the path: there is no flag '
-                        'that guesses an operator.'},
     'HOLDOUT_REJECTED': {'meaning': 'The sealed holdout failed for the selected winner.',
                          'agent_action': 'Treat the release as unproven. Never rescue the run by re-picking a runner-up.'},
     'CANCEL_REQUESTED': {'meaning': 'run-cancel stopped the scheduler before asking for new trials.',
@@ -955,40 +937,6 @@ class GgufHeaderRefused(ValueError):
     """
     def __init__(self, code, message):
         self.code = code
-        super().__init__(f'{code}: {message}')
-
-
-class GlpRefused(ValueError):
-    """A GLP direction container cannot be read honestly, or cannot be read by this consumer.
-
-    ``code`` is stable so a caller branches on it instead of on prose:
-
-    GLP_MODE_UNSUPPORTED   the container's ``glp.mode`` is not ``"project"``. The mode and
-                           the declared hook point are in the message and in ``facts``,
-                           because a mode without its hook point names no operator.
-    GLP_MODE_MISMATCH      the mode is a real one and the wrong CONSUMER met it: a
-                           projective container handed to an additive reader (``h <- h + v``,
-                           ``h - a*d``, a weight projection) or an additive container handed
-                           to the projective reader. The two operators are not
-                           interchangeable and nothing in the bytes distinguishes them.
-    GLP_SPEC_VERSION       ``glp.spec_version`` is absent or not the version this reader
-                           implements; a spec bump can redefine ``alpha``.
-    GLP_HOOK_POINT_UNSUPPORTED
-                           the declared hook point is not one this tree can place, so
-                           applying it anywhere else would under-dose the direction. The
-                           message names the structure that is missing.
-    GLP_LAYER_IDS          ``glp.layer_ids_zero_based`` is absent, or does not equal the
-                           layer ids its own ``direction.N`` tensors carry.
-    GLP_DIRECTION_INVALID  a ``direction.N`` tensor is not a usable unit direction (wrong
-                           width, NaN/Inf, or a norm that is not 1 within tolerance).
-    GLP_CONTAINER_UNREADABLE
-                           the file is neither a ``glp.*`` container nor a direction
-                           container this tree wrote, so its operator is unknown.
-    """
-
-    def __init__(self, code, message, **facts):
-        self.code = code
-        self.facts = facts
         super().__init__(f'{code}: {message}')
 
 

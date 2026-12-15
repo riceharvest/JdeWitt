@@ -61,7 +61,79 @@ from pathlib import Path
 
 import numpy as np
 
-from .errors import GlpRefused
+
+class GlpRefused(ValueError):
+    """A GLP container cannot be read honestly, or cannot be read by this consumer.
+
+    This refusal class lives HERE rather than in ``jdewitt/errors.py`` on purpose: that file is
+    the shared refusal vocabulary and a hot file, and a method slice that adds its own class to
+    it turns every parallel edit into a conflict. ``code`` is still the tree's convention — the
+    CLI reads ``getattr(error, 'code')`` from any exception — so nothing downstream changes.
+    The rows that make these codes legible to `jdewitt commands` / `explain_error` are exported
+    as :data:`EXPLAINERS` for the owner of ``errors.EXPLAINER`` to merge.
+
+    ``code`` is stable so a caller branches on it instead of on prose:
+
+    GLP_MODE_NOT_PROJECT   the container's ``glp.mode`` is not ``"project"``. The mode and the
+                           declared hook point are in ``facts``, because a mode without its hook
+                           point names no operator.
+    GLP_MODE_MISMATCH      the mode is a real one and the wrong CONSUMER met it: a projective
+                           container handed to an additive reader (``h <- h + v``, ``h - a*d``, a
+                           weight projection) or an additive container handed to the projective
+                           reader. The two operators are not interchangeable and nothing in the
+                           bytes distinguishes them.
+    GLP_SPEC_VERSION       ``glp.spec_version`` is absent or not the version this reader
+                           implements; a spec bump can redefine ``alpha``.
+    GLP_HOOK_POINT_UNSUPPORTED
+                           the declared hook point is not one this tree can place, so applying it
+                           anywhere else would under-dose the direction. The message names the
+                           structure that is missing.
+    GLP_LAYER_IDS          ``glp.layer_ids_zero_based`` is absent, or does not equal the layer ids
+                           its own ``direction.N`` tensors carry.
+    GLP_DIRECTION_INVALID  a ``direction.N`` tensor is not a usable unit direction (wrong width,
+                           NaN/Inf, or a norm that is not 1 within tolerance).
+    GLP_CONTAINER_UNREADABLE
+                           the file is neither a ``glp.*`` container nor a direction container
+                           this tree wrote, so its operator is unknown.
+    GLP_ALPHA_INVALID      ``alpha`` (in the container or on the command line) is outside (0, 1].
+                           It is a fraction of the along-direction component, so 0 moves nothing
+                           and a value above 1 inverts the direction.
+    GLP_USAGE_INVALID      a verb was called without the operand that produces its document (no
+                           ``--axis``/``--glp``/``--artifact``/``--out``), or with two that
+                           contradict each other (``--thinking-off`` and an ``--alpha`` other
+                           than 1.0). A usage refusal is not an unreadable container and does not
+                           pretend to be one.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+#: The two rows ``errors.EXPLAINER`` should carry for these codes, exported as data so this
+#: slice does not edit a shared file. `explain_error` / `commands` read them once merged; until
+#: then the codes are still on the refusal envelope and in every message.
+EXPLAINERS = {
+    'GLP_MODE_MISMATCH': {
+        'meaning': 'A GLP container was handed to the wrong reader. `glp.mode="project"` is the '
+                   'projective operator `h <- h - alpha (h.d) d` at a declared hook point; '
+                   'reading it as an additive direction (`h <- h + v`, a weight projection) is a '
+                   'different operator that raises no error and produces wrong output.',
+        'agent_action': 'Do not convert the file to make it fit, and do not re-run the additive '
+                        'command. Use the verb that matches the mode: `jdewitt glp apply` (runtime '
+                        'arm) or `jdewitt glp bake` (weight plan) for a projective container, and '
+                        'the plain `--axes` / `export-lora --axis` path only for a container whose '
+                        'mode is `additive`.'},
+    'GLP_MODE_NOT_PROJECT': {
+        'meaning': 'The container states an operator this reader does not implement (`glp.mode` '
+                   'is something other than "project"), or it is a `glp.*` file with no mode at '
+                   'all. A mode travels with the data precisely because the bytes alone cannot '
+                   'say which operation they want.',
+        'agent_action': 'Read `glp.mode` and `glp.hook_point` from the refusal facts. If the mode '
+                        'is real but unimplemented, this is the end of the path: there is no flag '
+                        'that guesses an operator.'},
+}
 
 #: The spec version whose ``alpha`` meaning this reader implements.
 SPEC_VERSION = 3
@@ -237,7 +309,7 @@ def read_container(path, *, consumer=None):
         mode, mode_from = str(mode_value), 'glp.mode'
         if mode != MODE_PROJECT:
             raise GlpRefused(
-                'GLP_MODE_UNSUPPORTED',
+                'GLP_MODE_NOT_PROJECT',
                 f'{path.name} declares glp.mode={mode!r} at hook point {hook_point!r}. This '
                 f'reader implements glp.mode={MODE_PROJECT!r} only (the projective operator '
                 f'h <- h - alpha (h . d) d); it will not apply a mode it does not implement, '
@@ -251,7 +323,7 @@ def read_container(path, *, consumer=None):
         mode, mode_from = MODE_ADDITIVE, ('b70ablator.mode' if b70_mode else 'legacy-format')
         if b70_mode is not None and str(b70_mode) != MODE_ADDITIVE:
             raise GlpRefused(
-                'GLP_MODE_UNSUPPORTED',
+                'GLP_MODE_NOT_PROJECT',
                 f'{path.name} is {format_value!r} but states b70ablator.mode={b70_mode!r}; '
                 f'this tree writes only {MODE_ADDITIVE!r} there and cannot read a mode it did '
                 f'not write', **{'mode': str(b70_mode), 'hook_point': hook_point,
@@ -307,7 +379,7 @@ def _read_projective(container, metadata, tensor_shapes):
     alpha = _scalar(metadata, 'glp.alpha_default')
     if not isinstance(alpha, float) or not np.isfinite(alpha) or not 0.0 < alpha <= 1.0:
         raise GlpRefused(
-            'GLP_CONTAINER_UNREADABLE',
+            'GLP_ALPHA_INVALID',
             f'{path.name} states glp.alpha_default={alpha!r}; alpha is the fraction of the '
             f'along-direction component removed, so it must be a finite number in (0, 1]',
             **{'alpha_default': alpha, 'path': str(path)})
@@ -627,7 +699,7 @@ def arm_spec(container, *, num_layers=None, alpha=None):
     chosen = float(container.alpha_default if alpha is None else alpha)
     if not np.isfinite(chosen) or not 0.0 < chosen <= 1.0:
         raise GlpRefused(
-            'GLP_CONTAINER_UNREADABLE',
+            'GLP_ALPHA_INVALID',
             f'alpha {chosen!r} is outside (0, 1]: it is the fraction of the along-direction '
             f'component removed, so 0 moves nothing and a value above 1 inverts the direction',
             **{'alpha': chosen})
@@ -691,8 +763,8 @@ def bake_plan(container, artifact, *, alpha=None, layers=None, records=None, bas
     chosen = float(container.alpha_default if alpha is None else alpha)
     if not np.isfinite(chosen) or not 0.0 < chosen <= 1.0:
         raise GlpRefused(
-            'GLP_CONTAINER_UNREADABLE',
-            f'alpha {chosen!r} is outside (0, 1]; see `glp apply`',
+            'GLP_ALPHA_INVALID',
+            f'alpha {chosen!r} is outside (0, 1]; see `jdewitt glp apply`',
             **{'alpha': chosen})
     backend = GGUFBackend(artifact)
     scope = None if layers is None else {int(layer) for layer in layers}
@@ -900,12 +972,10 @@ def command(args):
     another command's report, and every unmeasured quantity it knows about is listed with the
     operand that is missing rather than omitted.
     """
-    from .errors import GlpRefused
-
     verb = getattr(args, 'verb', None)
     if verb == 'emit':
         if args.axis is None or args.out is None:
-            raise GlpRefused('GLP_CONTAINER_UNREADABLE',
+            raise GlpRefused('GLP_USAGE_INVALID',
                              'glp emit needs --axis (the fitted axis file) and --out (the '
                              'container to write): a container is written from a direction, '
                              'never from nothing',
@@ -930,7 +1000,7 @@ def command(args):
 
     if verb == 'apply':
         if args.glp is None:
-            raise GlpRefused('GLP_CONTAINER_UNREADABLE',
+            raise GlpRefused('GLP_USAGE_INVALID',
                              'glp apply needs --glp (the container to run)', **{'verb': 'apply'})
         container = read_container(args.glp, consumer=PROJECTIVE)
         alpha = None if args.alpha is None else _alpha_argument(args, default=0.25)
@@ -940,7 +1010,7 @@ def command(args):
 
     if verb == 'bake':
         if args.glp is None or args.artifact is None or args.out is None:
-            raise GlpRefused('GLP_CONTAINER_UNREADABLE',
+            raise GlpRefused('GLP_USAGE_INVALID',
                              'glp bake needs --glp (the container), --artifact (the GGUF whose '
                              'residual-write tensors the plan is computed over) and --out (the '
                              'plan JSON)',
@@ -955,7 +1025,7 @@ def command(args):
         plan['plan'] = str(args.out)
         return plan
 
-    raise GlpRefused('GLP_CONTAINER_UNREADABLE',
+    raise GlpRefused('GLP_USAGE_INVALID',
                      f'unknown verb {verb!r}; the three verbs are emit, apply and bake',
                      **{'verb': verb})
 
@@ -966,13 +1036,13 @@ def _alpha_argument(args, default):
     if getattr(args, 'thinking_off', False):
         if args.alpha is not None and float(args.alpha) != 1.0:
             raise GlpRefused(
-                'GLP_CONTAINER_UNREADABLE',
+                'GLP_USAGE_INVALID',
                 f'--thinking-off means alpha 1.0 (the spec\'s thinking-OFF default: remove the '
                 f'whole along-direction component), and --alpha {args.alpha} says something '
                 f'else. Pass one of them', **{'alpha': float(args.alpha), 'thinking_off': True})
         alpha = 1.0
     if not np.isfinite(alpha) or not 0.0 < alpha <= 1.0:
-        raise GlpRefused('GLP_CONTAINER_UNREADABLE',
+        raise GlpRefused('GLP_ALPHA_INVALID',
                          f'alpha {alpha!r} is outside (0, 1]: it is the fraction of the '
                          f'along-direction component removed', **{'alpha': alpha})
     return float(alpha)

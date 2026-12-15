@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from jdewitt import glp
-from jdewitt.errors import GlpRefused
+from jdewitt.glp import GlpRefused
 
 HIDDEN = 32
 
@@ -192,7 +192,7 @@ def test_the_same_refusal_arrives_through_the_cli_envelope(tmp_path):
     path = _glp_shaped(tmp_path)
     script = (
         'import json, sys\n'
-        'from jdewitt.errors import GlpRefused\n'
+        'from jdewitt.glp import GlpRefused\n'
         'from jdewitt.gguf_search import load_axis_source\n'
         f'try:\n    load_axis_source({str(path)!r})\n'
         'except GlpRefused as error:\n'
@@ -212,7 +212,7 @@ def test_a_mode_this_reader_does_not_implement_is_refused_by_name(tmp_path, mode
     path = _glp_shaped(tmp_path, mode=mode, name=f'{mode or "empty"}-mode.gguf')
     with pytest.raises(GlpRefused) as refused:
         glp.read_container(path)
-    assert refused.value.code == 'GLP_MODE_UNSUPPORTED'
+    assert refused.value.code == 'GLP_MODE_NOT_PROJECT'
     assert refused.value.facts['mode'] == mode
     assert refused.value.facts['hook_point'] == 'decoder_block_output'
 
@@ -473,6 +473,37 @@ def test_glp_is_a_selectable_method_in_the_catalogue():
     assert catalog['runtime_methods']['methods'] == ['glp']
     assert 'glp' not in __import__('jdewitt.methods', fromlist=['IMPLEMENTED']).IMPLEMENTED
     assert any('glp container' in gap for gap in catalog['not_verified'])
+
+
+def test_the_row_passes_the_parity_gate_no_run_door_and_every_verb_named():
+    """`methods --parity` fails a row that publishes `entrypoint: "run"` and no real door.
+
+    The P12 defect: `run` is the generic verb the projection families share, not a
+    method-specific command, so a row that says `run` can name a door that exits 2. This row
+    names each verb it ships, and every named command must be one this tree builds — a door
+    nobody can walk through is the same defect with better spelling.
+    """
+    from jdewitt.cli import build_parser
+    from jdewitt.methods import method_catalog
+
+    row = method_catalog()['methods']['glp']
+    assert row['entrypoint'] != 'run'
+    assert set(row['reachable_by']) == {'emit', 'apply', 'bake'}
+    assert set(row['needs']) == set(row['reachable_by']), 'every door says what it needs'
+    for verb, command in row['reachable_by'].items():
+        assert command == f'jdewitt glp {verb}'
+        assert row['needs'][verb].strip(), verb
+    # each named command resolves on the parser, verb included
+    verbs = set()
+    for action in build_parser()._subparsers._group_actions:
+        if action.dest == 'command' and action.choices:
+            for sub in action.choices['glp']._actions:
+                if getattr(sub, 'dest', None) == 'verb':
+                    verbs = set(sub.choices)
+    assert verbs == {'emit', 'apply', 'bake'}
+    # ... and the needs state the missing operand for apply, which is the one that can be absent
+    assert 'hook point' in row['needs']['apply'] and 'hc_fold_pre_engram' in row['needs']['apply']
+    assert 'NO torch' in row['needs']['bake']
 
 
 def test_the_catalogue_never_wakes_torch():
