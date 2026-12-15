@@ -5182,6 +5182,59 @@
    ]
   },
   {
+   "artifact_in": [
+    "corpus",
+    "gguf"
+   ],
+   "artifact_out": [
+    "gguf",
+    "report"
+   ],
+   "command": "python -m jdewitt.cli vocab-restring",
+   "dispatch": "branch",
+   "documented_in": [],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/errors.py",
+    "jdewitt/nextsteps.py"
+   ],
+   "handler_modules": [
+    "errors",
+    "nextsteps",
+    "rdo_per_target",
+    "refusal_shape",
+    "vocabconjugate",
+    "vocabremap",
+    "vocabremap_weights",
+    "vocabrestring"
+   ],
+   "id": "cmd:vocab-restring",
+   "intent": "edit",
+   "lab": false,
+   "limitation": "needs nothing installed; mandatory: --weights",
+   "needs": [],
+   "needs_when_path_taken": [],
+   "operates_on": [
+    "corpus",
+    "report",
+    "weights"
+   ],
+   "path_flags": [
+    "json",
+    "out",
+    "table",
+    "weights"
+   ],
+   "required_flags": [
+    "--weights"
+   ],
+   "schema_enforced": false,
+   "summary": "Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner's string. Ids, token_type, merges and every tensor byte stay put; no model loads",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
    "artifact_in": [],
    "artifact_out": [],
    "command": "python -m jdewitt.cli edit",
@@ -9333,59 +9386,6 @@
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
-  },
-  {
-   "artifact_in": [
-    "corpus",
-    "gguf"
-   ],
-   "artifact_out": [
-    "gguf",
-    "report"
-   ],
-   "command": "python -m jdewitt.cli vocab-restring",
-   "dispatch": "branch",
-   "documented_in": [],
-   "evidence": [
-    "jdewitt commands (live parser)",
-    "jdewitt/errors.py",
-    "jdewitt/nextsteps.py"
-   ],
-   "handler_modules": [
-    "errors",
-    "nextsteps",
-    "rdo_per_target",
-    "refusal_shape",
-    "vocabconjugate",
-    "vocabremap",
-    "vocabremap_weights",
-    "vocabrestring"
-   ],
-   "id": "cmd:vocab-restring",
-   "intent": "unclassified",
-   "lab": false,
-   "limitation": "needs nothing installed; mandatory: --weights",
-   "needs": [],
-   "needs_when_path_taken": [],
-   "operates_on": [
-    "corpus",
-    "report",
-    "weights"
-   ],
-   "path_flags": [
-    "json",
-    "out",
-    "table",
-    "weights"
-   ],
-   "required_flags": [
-    "--weights"
-   ],
-   "schema_enforced": false,
-   "summary": "Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner's string. Ids, token_type, merges and every tensor byte stay put; no model loads",
-   "surface": "cli",
-   "usable_now": true,
-   "uses_missing": []
   }
  ],
  "schema": "capability-matrix/1",
@@ -9413,7 +9413,7 @@
    "compare": 10,
    "decide": 14,
    "direction": 31,
-   "edit": 27,
+   "edit": 28,
    "inputs": 8,
    "measure": 26,
    "release": 12,
@@ -9421,8 +9421,7 @@
    "runtime": 2,
    "search": 20,
    "self": 8,
-   "track": 8,
-   "unclassified": 1
+   "track": 8
   },
   "by_surface": {
    "architecture": 2,

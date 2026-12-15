@@ -247,7 +247,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 
 ## 4. Write the edited artifact.
 
-*every writer: quantized and safetensors lanes, vocabulary edits, the one-command flow, and the runtime and grammar paths that do not ship bytes* — 27 rows.
+*every writer: quantized and safetensors lanes, vocabulary edits, the one-command flow, and the runtime and grammar paths that do not ship bytes* — 28 rows.
 
 - `axis-lora` — Export a per-target rdo-pt axis as a LoRA GGUF for a stock artifact, so candidates can be evaluated by adapter scale (llama-server --lora-scaled) instead of rewriting the whole artifact; only a ...  
   operates on plan / weights · reads axes + gguf · writes gguf · mandatory --axes --gguf --out · may need when its path runs: torch · **ok**  
@@ -309,6 +309,9 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `vocab-remap` — Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with ...  
   operates on corpus / report / weights · reads corpus + external-binary + gguf · writes gguf + report · needs external:llama-server · **no (external:llama-server)**  
   _needs llama-server on PATH for its reading; without it nothing is measured_
+- `vocab-restring` — Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner's string. Ids, token_type, merges and every tensor byte stay put; no model loads  
+  operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**  
+  **buried**: named by no page under docs/
 - `router-prebias` *(method)* — Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe RouterDelta), with router-tensor discovery, an axis digest and planning, carried by the MoE axes path (`edit --moe-axes`). ...  
   runs as `python -m jdewitt.cli edit` · operates on weights · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_

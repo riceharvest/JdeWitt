@@ -167,6 +167,7 @@ INTENT_OF = {
     'recipe': 'search',
     # edit
     'edit': 'edit', 'edit-quantized': 'edit', 'gguf-edit': 'edit', 'train': 'direction',
+    'vocab-restring': 'edit',
     'gguf-stream-edit': 'edit', 'gguf-meta': 'edit', 'fp8-edit': 'edit',
     'fp4-edit': 'edit', 'nf4-edit': 'edit', 'safetensors-apply': 'edit',
     'gguf-delta-pack': 'edit', 'bank-apply': 'edit', 'requant': 'edit',
