@@ -62,7 +62,9 @@ What it proves:
      input: it gives byte-identical output to the plain record dicts, the ``{'records':
      [...]}`` container is unwrapped, the text path pulls in no torch, and a stray element
      refuses by index.
- 17. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
+ 17. **unmeasured names its operand (v1.1 R5)** -- every ``unmeasured[]`` entry carries
+     ``missing``: the name of what was not measured, never a bare zero.
+ 18. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
      transformers.
 
 Exit code is 0 only when every check holds.
@@ -584,6 +586,26 @@ def check_record_forms(report, directory):
                           'EXPERT_MASS_BAD_RECORD')
 
 
+def check_unmeasured_operands(report):
+    """R5: every unmeasured entry names the operand that is missing, never a bare zero."""
+    rows = countable_fixture() + [routing_row('m9', [], measured=False),
+                                  {'id': 'k9', 'routing_measured': True,
+                                   'routing': [{'layer': 0, 'experts': [0], 'weights': [1.0]}]}]
+    result = expertmass.mass_report(rows, footprint=[0, 9])
+    entries = result['unmeasured']
+    codes = [item['code'] for item in entries]
+    missing = [item['code'] for item in entries
+               if not isinstance(item.get('missing'), str) or not item['missing'].strip()]
+    expects = {'routing_measured_false', 'kind_absent', 'footprint_layer_unmeasured',
+               'artifact_identity_absent'}
+    ok = (expects <= set(codes) and not missing
+          and all(item['scope'] in ('row', 'layer', 'artifact') for item in entries)
+          and result['totals']['refusal_mass'] == 4.0)
+    return report.add('every unmeasured entry names its missing operand (R5), and none is a 0',
+                      ok, codes=codes, without_operand=missing,
+                      total=result['totals']['refusal_mass'])
+
+
 def check_import_is_light(report):
     probe = ('import json, sys;'
              'import jdewitt.expertmass as m;'
@@ -619,6 +641,7 @@ def run(directory):
     check_weight_residue(report)
     check_identity(report)
     check_record_forms(report, directory)
+    check_unmeasured_operands(report)
     check_import_is_light(report)
     return report
 
