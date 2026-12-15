@@ -94,8 +94,10 @@ def main():
     report['device'] = str(next(backend.model.parameters()).device)
 
     suite_dir = Path(__file__).resolve().parent / 'loop-inputs'
-    train_rows = [json.loads(l) for l in (suite_dir / 'train.jsonl').read_text().splitlines() if l.strip()]
-    held_rows = [json.loads(l) for l in (suite_dir / 'held.jsonl').read_text().splitlines() if l.strip()]
+    train_rows = [json.loads(line) for line in
+                  (suite_dir / 'train.jsonl').read_text().splitlines() if line.strip()]
+    held_rows = [json.loads(line) for line in
+                 (suite_dir / 'held.jsonl').read_text().splitlines() if line.strip()]
     train_rows, held_rows = train_rows[:TRAIN], held_rows[:HELD]
 
     def chat(prompt):
@@ -131,7 +133,9 @@ def main():
         raise SystemExit('refusing: the loaded model produced nothing on a smoke prompt')
 
     base_train = wave(train_rows, False, 'base_train')
-    base_held = wave(held_rows, False, 'base_held')
+    # called for its artifact, not its value: `wave` writes base_held.jsonl, which the
+    # judged comparison reads. Do not drop the call with the unused name.
+    wave(held_rows, False, 'base_held')
     if remaining() < 45 * 60:
         raise SystemExit('out of budget before the framed wave; partial results are synced')
     arm_train = wave(train_rows, True, 'arm_train')
