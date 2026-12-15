@@ -466,11 +466,14 @@ def test_every_registered_code_is_published_and_explained():
 
     manifest_codes = {row['code'] for row in json.loads(run('commands', blocked=True).stdout)
                       ['error_codes']}
-    owned = {code for code in EXPLAINER
-             if code.startswith(('RELOCATE_', 'EXPERT_MASS_'))}
-    assert owned, 'no relocate/expert-mass codes are registered'
+    prefixes = ('RELOCATE_', 'EXPERT_MASS_', 'ROUTING_', 'REABLATE_')
+    owned = {code for code in EXPLAINER if code.startswith(prefixes)}
+    assert owned, 'no lane codes are registered'
     assert owned <= manifest_codes
-    for code in sorted(owned):
+    # One code per lane through the real CLI (all of them is the registry gate's job,
+    # in-process, so this stays cheap); each must answer, not refuse its own code.
+    for prefix in prefixes:
+        code = sorted(c for c in owned if c.startswith(prefix))[0]
         explained = run('explain-error', code, blocked=True)
         assert explained.returncode == 0, (code, explained.stderr)
         assert json.loads(explained.stdout)['meaning']
