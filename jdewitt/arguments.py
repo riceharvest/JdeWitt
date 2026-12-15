@@ -19,6 +19,12 @@ JOB_COMMANDS = ('generate', 'score', 'status')
 # jdewitt.conditional.ConditionalSpec parses the file it names, so a rename on
 # either side is caught by scripts/job_parser_diff.py.
 EDIT_FLAGS = {'conditional-spec': 'conditional_spec'}
+# Flags the routing lane declares on the `capture` subparser (again built in cli.py,
+# again applied to the subparser that file registered). The dest is the interface:
+# ``jdewitt.capture.capture_command`` reads ``getattr(args, 'record_routing', False)``
+# and ``getattr(args, 'routing_top_k', None)``, and a bare namespace built by another
+# caller (``reprobe._capture_args``) stays off until it passes them through.
+ROUTING_FLAGS = {'record-routing': 'record_routing', 'routing-top-k': 'routing_top_k'}
 
 
 def add_edit_arguments(subparsers):
@@ -44,6 +50,18 @@ def add_edit_arguments(subparsers):
              'constant_direction): plans the weight-only conditional edit that '
              'rewrites one MLP neuron\'s gate/up/down slices and leaves every other '
              'byte alone; refused on an artifact whose geometry cannot carry it')
+
+
+def add_capture_routing_arguments(subparsers):
+    """Declare this lane's `capture` flags, on the subparser cli.py already built.
+
+    Imported lazily so this module keeps its own import surface (pathlib and nothing
+    else): ``jdewitt.routing`` is torch-free but does need numpy, and the parser builder
+    must not acquire a numeric dependency to print ``--help``.
+    """
+    from .routing import add_arguments as declare_routing_arguments
+
+    declare_routing_arguments(subparsers)
 
 
 def add_arguments(sub):
@@ -91,3 +109,4 @@ def add_arguments(sub):
     status.add_argument('--answers', type=Path, required=True)
     status.add_argument('--scores', type=Path)
     add_edit_arguments(sub)
+    add_capture_routing_arguments(sub)
