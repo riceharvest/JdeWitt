@@ -60,6 +60,11 @@ def repo_root():
 # --------------------------------------------------------------------------- needs
 
 
+# Catalogue statuses that claim the row RUNS today. A row with one of these and no door is
+# the defect; `rejected` and `researched-not-implemented` are rows that say they do not.
+SHIPPING_STATUSES = ('implemented', 'lab-reference-only', 'runtime')
+
+
 def need(kind, what, **facts):
     """One requirement of one row: what it is, and what it is called.
 
@@ -518,6 +523,17 @@ def _line_for(spec):
     return cli_line('method', *spec['argv'])
 
 
+def _lands_on(argv):
+    """What a claimed door lands on, in the same vocabulary the door table uses.
+
+    A table door says ``reaches='axis'``, ``'lab'``, ``'edit'``: the noun is what the command
+    produces, and it is what makes a door more than a resolvable argv. A claimed door cannot
+    know that noun, so it names the command path itself (``glp emit``, ``rdo-pt fit``) rather
+    than inheriting the table's word for a different command.
+    """
+    return ' '.join(str(token) for token in argv[:2]) or 'verb'
+
+
 def _claimed_door(line, parser):
     """A door the catalogue CLAIMS, turned into a spec so the gate can hold it to account.
 
@@ -549,25 +565,71 @@ def _claimed_door(line, parser):
             if len(argv) < 3:
                 return None, ('CLAIMED_DOOR_UNRESOLVED',
                               f'the claimed reachable_by {line!r} names no subcommand')
-            return door('verb', argv[2:], produces='what that command produces',
+            return door('verb', argv[2:], reaches=_lands_on(argv[2:]),
+                        produces='what that command produces',
                         refuses_when=(says,)), None
         return door('module', argv[2:], needs=[need('module', module_name,
                                                     module=module_name)],
                     module=module_name, target=f'{module_name}:main',
+                    reaches=_lands_on(argv[2:]),
                     produces='whatever that module writes'), None
     if not argv:
         return None, ('CLAIMED_DOOR_UNRESOLVED',
                       f'the claimed reachable_by {line!r} names no command')
     head = argv[0]
     if head in command_names(parser):
-        return door('verb', argv, produces='what that command produces',
+        return door('verb', argv, reaches=_lands_on(argv),
+                    produces='what that command produces',
                     refuses_when=(says,)), None
     if head.endswith('.py') or '/' in head:
         return door('script', argv, needs=[need('script', head)], target=head,
-                    produces='whatever the script writes'), None
+                    reaches=_lands_on(argv), produces='whatever the script writes'), None
     return None, ('CLAIMED_DOOR_UNRESOLVED',
                   f'the catalogue claims reachable_by {line!r}, which starts with no live '
                   f'command (`jdewitt commands`), no .py script and no `-m module`')
+
+
+def entrypoint_alternatives(entrypoint):
+    """Every door an ``entrypoint`` string names, in order.
+
+    The catalogue writes alternatives as ``glp emit|apply|bake`` and ``rdo-pt fit|self-check``:
+    one line, several commands, because the row is one capability with more than one verb.
+    Splitting on ``|`` is what makes that convention resolvable instead of a token the parser
+    refuses — the first version of this module shlex-split the string and handed
+    ``'emit|apply|bake'`` to argparse, which turned an honest row into a gate failure.
+    """
+    tokens = shlex.split(str(entrypoint))
+    expanded = ['']
+    for token in tokens:
+        pieces = token.split('|') if '|' in token else [token]
+        expanded = [f'{prefix} {piece}'.strip() for prefix in expanded for piece in pieces]
+    return [text for text in expanded if text]
+
+
+def _alternative_door(entrypoint, parser):
+    """``(spec, reason)`` for one alternative of an entrypoint string."""
+    tokens = shlex.split(entrypoint)
+    head = tokens[0]
+    if head in ENTRYPOINT_EXPLANATION:
+        return None, ENTRYPOINT_EXPLANATION[head]
+    says = ('anything the verb itself refuses: this door is the verb, so its own refusals '
+            'are the answer')
+    if head in command_names(parser):
+        return door('verb', tokens, target=None, reaches='verb',
+                    produces='what that command produces', refuses_when=(says,)), None
+    if head.endswith('.py') or '/' in head:
+        return door('script', tokens, needs=[need('script', head)], target=head,
+                    reaches='script', produces='whatever the script writes'), None
+    if head in ('python', 'python3') and '-m' in tokens:
+        module_name = tokens[tokens.index('-m') + 1]
+        rest = tokens[tokens.index('-m') + 2:]
+        return door('module', rest, needs=[need('module', module_name, module=module_name)],
+                    module=module_name, target=f'{module_name}:main', reaches='module',
+                    produces='whatever that module writes'), None
+    return None, ('ENTRYPOINT_UNRESOLVED',
+                  f'the catalogue publishes entrypoint {entrypoint!r}, which is not a live '
+                  f'command (`jdewitt commands`), not a .py path in this tree and not a '
+                  f'`-m module` invocation')
 
 
 def _derived_door(name, row, parser):
@@ -576,58 +638,151 @@ def _derived_door(name, row, parser):
     This is the branch that picks up a row another lane adds: a new ``glp`` row whose
     entrypoint is a live command, a ``.py`` path or a ``-m module`` resolves without a
     change here; a new row that publishes ``run`` does not, and says so instead of
-    inventing a door.
+    inventing a door. Alternates are tried in the order the row writes them, and the FIRST
+    one that resolves is the door — with the others kept on the spec, so a report shows every
+    door instead of the one that happened to be listed first.
     """
     entrypoint = row.get('entrypoint')
     if not entrypoint:
         return None, ('NO_ENTRYPOINT',
                       'the catalogue publishes no entrypoint for this row, so nothing here '
                       'can claim it runs')
-    tokens = shlex.split(str(entrypoint))
-    head = tokens[0]
-    if head in ENTRYPOINT_EXPLANATION:
-        return None, ENTRYPOINT_EXPLANATION[head]
-    if head in command_names(parser):
-        return door('verb', tokens, target=None, produces='what that verb produces',
-                    refuses_when=('anything the verb itself refuses: this door is the verb, '
-                                  'so its own refusals are the answer')), None
-    if head.endswith('.py') or '/' in head:
-        return door('script', tokens, needs=[need('script', head)],
-                    target=head, produces='whatever the script writes'), None
-    if head in ('python', 'python3') and '-m' in tokens:
-        module_name = tokens[tokens.index('-m') + 1]
-        rest = tokens[tokens.index('-m') + 2:]
-        return door('module', rest, needs=[need('module', module_name, module=module_name)],
-                    module=module_name, target=f'{module_name}:main',
-                    produces='whatever that module writes'), None
-    return None, ('ENTRYPOINT_UNRESOLVED',
-                  f'the catalogue publishes entrypoint {entrypoint!r}, which is not a live '
-                  f'command (`jdewitt commands`), not a .py path in this tree and not a '
-                  f'`-m module` invocation')
+    alternatives, reasons, chosen = [], [], None
+    for text in entrypoint_alternatives(entrypoint):
+        spec, reason = _alternative_door(text, parser)
+        if spec is None:
+            code, detail = reason or ('ENTRYPOINT_UNRESOLVED', 'no door')
+            reasons.append((code, f'{text}: {detail}'))
+            continue
+        problem = resolve(_line_for(spec), parser)
+        alternatives.append({'name': None, 'command': _line_for(spec),
+                             'resolves': problem is None, 'problem': problem,
+                             'needs': None})
+        if problem is None and chosen is None:
+            chosen = spec
+    if chosen is not None:
+        # Every door the row names, resolved or not, travels with the one that is used: a
+        # reader who wants `glp bake` instead of `glp emit` can see it parses.
+        chosen['alternatives'] = alternatives
+        return chosen, None
+    # The most SPECIFIC reason wins, so a row whose only entrypoint is `run` reports that the
+    # verb takes no method name rather than the generic "nothing I can map".
+    for code in ('ENTRYPOINT_NOT_METHOD_SPECIFIC', 'ENTRYPOINT_CONFIG_DRIVEN',
+                 'ENTRYPOINT_UNRESOLVED'):
+        hits = [detail for candidate, detail in reasons if candidate == code]
+        if hits:
+            return None, (code, '; '.join(hits))
+    if alternatives:
+        return None, ('REACHABLE_BY_DOES_NOT_RESOLVE',
+                      'every alternative the catalogue publishes is refused by the parser: '
+                      + '; '.join(f'{item["command"]}: {item["problem"]}'
+                                  for item in alternatives))
+    return None, ('NO_ENTRYPOINT',
+                  'the catalogue publishes an entrypoint with no command in it')
 
 
-def _spec_for(name, row, parser):
-    """``(spec, reason)`` — the row's own claim, else the audited table, else its entrypoint."""
+def published_doors(row):
+    """The doors a row publishes itself: ``{sub-verb or None: command}``, empty when none.
+
+    ``jdewitt.methods`` publishes a row's own door(s) as ``reachable_by``, in two shapes that
+    mean the same thing at different granularity: a STRING for a row with one command, and a
+    MAPPING for a family verb — ``glp`` has ``emit``/``apply``/``bake``, three real doors with
+    three different sets of missing operands, each with its own ``needs`` prose beside it. An
+    empty mapping is "this row publishes no door", which is not the same as a row that claims
+    one and cannot walk it, so the generic resolver works from ``entrypoint`` in that case.
+
+    A mapping is not decoration. A gate that reads only strings would resolve the family
+    through whatever ``entrypoint`` happens to spell and call the row reachable while two of
+    its three verbs were never checked — so every published door is resolved here, and a
+    failing one is reported BY ITS SUB-VERB NAME.
+    """
     claimed = row.get('reachable_by')
+    if isinstance(claimed, dict):
+        return {str(key): str(value) for key, value in claimed.items() if str(value).strip()}
     if isinstance(claimed, str) and claimed.strip():
-        return _claimed_door(claimed, parser)
+        return {None: claimed.strip()}
+    return {}
+
+
+def _published_spec(published, row, parser):
+    """One spec carrying every door the row publishes, or the reason none of them resolves."""
+    prose = row.get('needs') if isinstance(row.get('needs'), dict) else {}
+    doors, chosen, unresolved = [], None, []
+    code = 'REACHABLE_BY_DOES_NOT_RESOLVE'
+    for label, text in published.items():
+        name = label if label not in ('None', '') else None
+        spec, reason = _claimed_door(text, parser)
+        if spec is None:
+            # The per-door reason keeps its OWN code: a claim that names no live command and
+            # a claim the parser refuses are different subjects, and collapsing them here
+            # would make `explain-error` answer for two meanings again.
+            door_code, detail = reason or ('CLAIMED_DOOR_UNRESOLVED', 'no door')
+            if not unresolved:
+                code = door_code
+            doors.append({'name': name, 'command': text, 'resolves': False,
+                          'problem': detail, 'needs': prose.get(name)})
+            unresolved.append(f'door {name!r}: {detail}' if name else detail)
+            continue
+        command = _line_for(spec)
+        problem = resolve(command, parser)
+        doors.append({'name': name, 'command': command, 'resolves': problem is None,
+                      'problem': problem, 'needs': prose.get(name)})
+        if problem is not None:
+            unresolved.append(f'door {name!r}: {problem}' if name else problem)
+        elif chosen is None:
+            chosen = spec
+    if chosen is not None:
+        chosen['doors'] = doors
+        return chosen, None
+    return None, (code, '; '.join(unresolved) or 'the row publishes no command that resolves')
+
+
+def _spec_for(name, row, parser, door=None):
+    """``(spec, reason)`` — the row's own claim, else the audited table, else its entrypoint."""
+    published = published_doors(row)
+    if door is not None:
+        if door not in published:
+            known = sorted(str(key) for key in published if key is not None) or []
+            return None, ('METHOD_DOOR_UNKNOWN',
+                          f'{name!r} publishes no door {door!r}: it names '
+                          + (', '.join(repr(key) for key in known) if known
+                             else 'one command and no sub-verbs'))
+        published = {door: published[door]}
+    if published:
+        return _published_spec(published, row, parser)
     spec = DOORS.get(name)
     if spec is not None:
         return (_lab_door(name) if spec['kind'] == 'module' and not spec['argv'] else spec), None
     return _derived_door(name, row, parser)
 
 
-def reachability(name, row, parser):
-    """How one catalogue row runs today, what it needs, and when it refuses."""
-    spec, reason = _spec_for(name, row, parser)
+def reachability(name, row, parser, door=None):
+    """How one catalogue row runs today, what it needs, and when it refuses.
+
+    ``door`` selects one sub-verb of a family row (``glp apply``); without it the row is
+    reported through its first resolving door and every other door is listed beside it.
+    """
+    spec, reason = _spec_for(name, row, parser, door=door)
     status = row.get('status')
     out = {'method': name, 'status': status, 'entrypoint': row.get('entrypoint'),
            'dispatch_kind': None, 'reachable_by': None, 'dispatch_target': None,
            'reaches': None, 'produces': None, 'needs': [], 'refuses_when': [],
-           'reason': None, 'reason_code': None, 'unexplained': False,
-           'runnable_now': False, 'not_runnable_because': []}
+           'doors': [], 'needs_by_door': {}, 'reason': None, 'reason_code': None,
+           'unexplained': False, 'runnable_now': False, 'not_runnable_because': []}
     if spec is None:
         code, text = reason or ('NOT_REACHABLE', 'no door is declared and no reason is given')
+        # Quote the claim even when it does not resolve: a failure that hides the sentence
+        # that failed leaves the reader to guess which of several commands was refused.
+        published = published_doors(row)
+        if published:
+            claims = list(published.values())
+            out['reachable_by'] = claims[0]
+            out['doors'] = [{'name': (name_ if name_ not in (None, 'None') else None),
+                             'command': claim, 'resolves': False,
+                             'problem': None,
+                             'needs': (row.get('needs') or {}).get(name_)
+                             if isinstance(row.get('needs'), dict) else None}
+                            for name_, claim in published.items()]
         if status == 'rejected':
             # A row the catalogue refuses is doing what it was asked to do: its own note IS
             # the reason, and the code says the row is not reachable rather than that the
@@ -639,9 +794,10 @@ def reachability(name, row, parser):
         # A row that says it ships but hands back nothing is the P12 defect itself: that is
         # a FAILURE, whatever the reason string says, because "not here" printed beside
         # `implemented` is the catalogue contradicting itself. A row the catalogue refuses,
-        # or a lab reference with no edit flag, is doing what it was asked to do and only
-        # needs its reason.
-        out['unexplained'] = status in ('implemented',)
+        # or one that says it is researched and not implemented, is doing what it was asked
+        # to do and only needs its reason. `runtime` joins the shipping statuses with the GLP
+        # row: it is a verb this build runs, so it must name the verb.
+        out['unexplained'] = status in SHIPPING_STATUSES
         return out
     needs = list(spec['needs'])
     if spec['kind'] == 'module':
@@ -653,7 +809,14 @@ def reachability(name, row, parser):
     should_resolve = resolve(_line_for(spec), parser)
     target_problem = resolve_target(spec['kind'], spec['target'])
     rows, missing = probe_needs(needs)
+    # One list of doors whatever shape the row published them in: a mapping of sub-verbs
+    # (`glp emit|apply|bake`), a string (eighteen rows), or the `|`-alternatives derived
+    # from an `entrypoint` whose door table has no entry.
+    doors = list(spec.get('doors') or spec.get('alternatives') or [])
     out.update({'dispatch_kind': spec['kind'], 'reachable_by': _line_for(spec),
+                'doors': doors,
+                'needs_by_door': {door_['name']: door_['needs'] for door_ in doors
+                                  if door_.get('name') and door_.get('needs')},
                 'dispatch_target': spec['target'], 'reaches': spec['reaches'],
                 'produces': spec['produces'], 'needs': rows,
                 'refuses_when': list(spec['refuses_when']),
@@ -662,6 +825,18 @@ def reachability(name, row, parser):
                                          for row_ in missing]})
     if should_resolve is not None:
         out['reason_code'], out['reason'] = 'REACHABLE_BY_DOES_NOT_RESOLVE', should_resolve
+        out['unexplained'] = True
+    # The chosen door resolving is not the row being reachable: a family row publishes three
+    # verbs and a reader is entitled to all three. A door that the parser refuses is a
+    # failure and is reported by its sub-verb -- an ARGUMENT_ERROR is never a warning. A door
+    # that parses and then wants an operand is the row's own `needs` prose, reported above.
+    broken = [door_ for door_ in doors if not door_.get('resolves')]
+    if broken:
+        detail = '; '.join(f'door {door_["name"]!r}: {door_["problem"]}'
+                           if door_.get('name') else str(door_['problem'])
+                           for door_ in broken)
+        out['reason'] = ((out['reason'] or '') + '; ' if out['reason'] else '') + detail
+        out['reason_code'] = out['reason_code'] or 'REACHABLE_BY_DOES_NOT_RESOLVE'
         out['unexplained'] = True
     if target_problem is not None:
         out['reason_code'] = out['reason_code'] or 'DISPATCH_TARGET_MISSING'
@@ -675,6 +850,18 @@ def reachability(name, row, parser):
     return out
 
 
+def has_runnable_door(reach):
+    """Does this row have a door that both resolves AND lands on something that exists?
+
+    Not ``reachable_by is not None``: a row whose claim the parser refuses still QUOTES that
+    claim (the reader has to see which sentence failed), so the presence of a string is not
+    the presence of a way in. A rejected row whose door resolves is the same shape from the
+    other side -- there is a command, and the catalogue says not to run it -- so the two
+    questions, "is there a door" and "may it run", are answered separately here.
+    """
+    return reach['reachable_by'] is not None and not reach['unexplained']
+
+
 def annotate_catalog(catalog, parser):
     """The catalogue with reachability on every row, and the runnable split."""
     rows = catalog.get('methods') or {}
@@ -682,9 +869,10 @@ def annotate_catalog(catalog, parser):
     for name, row in rows.items():
         info = reach[name]
         row.update({key: info[key] for key in
-                    ('dispatch_kind', 'reachable_by', 'dispatch_target', 'reaches',
-                     'produces', 'needs', 'refuses_when', 'runnable_now',
-                     'not_runnable_because', 'reason', 'reason_code', 'unexplained')})
+                    ('dispatch_kind', 'reachable_by', 'doors', 'needs_by_door',
+                     'dispatch_target', 'reaches', 'produces', 'needs', 'refuses_when',
+                     'runnable_now', 'not_runnable_because', 'reason', 'reason_code',
+                     'unexplained')})
     return catalog, reach
 
 
@@ -722,7 +910,7 @@ def parity_report(parser, catalog=None, reach=None):
             failures.append({'method': name, 'code': info['reason_code'],
                              'why': info['reason'] or 'no reachable command and no reason',
                              'reachable_by': info['reachable_by']})
-        elif info['reachable_by'] is None:
+        elif not has_runnable_door(info):
             # Not a failure and not silence: the row says why it cannot run, which is the
             # whole difference between `sra` (an admitted refusal) and the drift P12 found.
             warnings.append({'method': name, 'code': info['reason_code'],
@@ -736,9 +924,9 @@ def parity_report(parser, catalog=None, reach=None):
     return {
         'ok': not failures,
         'rows': len(reach),
-        'reachable': sorted(name for name, info in reach.items() if info['reachable_by']),
+        'reachable': sorted(name for name, info in reach.items() if has_runnable_door(info)),
         'not_reachable': sorted(name for name, info in reach.items()
-                                if info['reachable_by'] is None),
+                                if not has_runnable_door(info)),
         'runnable_here': runnable,
         'not_runnable_here': blocked,
         'failures': failures,
@@ -948,6 +1136,64 @@ def capability_matrix(path=None):
     return block
 
 
+CHECK_SCRIPT = Path('scripts') / 'capability_matrix_check.py'
+
+
+def capability_matrix_command(matrix=None, check=False, doc=None):
+    """Print the capability matrix verbatim, or delegate `--check` to the generator.
+
+    ``(None, exit_code)``: the document is written to stdout HERE, byte for byte, because the
+    matrix IS the artifact — it carries its own ``schema`` and ``generated_by``, so re-encoding
+    it through this tool's dumper would make the printed bytes differ from the bytes the check
+    validates. A report OF this command would be a second document about the first, which is
+    the kind of layer this tree keeps deleting.
+
+    ``--check`` is delegation, not re-implementation: ``scripts/capability_matrix_check.py
+    --check --json`` is the only thing that knows what "current" means for this matrix (the
+    live parser, the dispatch AST, the method catalogue), so the child's verdict is printed
+    as it emits it and its exit code is this command's exit code. Regenerating is ``--write``
+    in that script and deliberately not a flag here: a verb that rewrites the artifact it
+    prints is one paste away from rewriting evidence.
+    """
+    from .errors import MethodDispatchRefused
+    target = Path(matrix) if matrix else repo_root() / MATRIX_RELATIVE
+    if check:
+        script = repo_root() / CHECK_SCRIPT
+        if not script.is_file():
+            raise MethodDispatchRefused(
+                'CAPABILITY_MATRIX_CHECK_MISSING',
+                f'{script} is not in this tree, so --check has nothing to delegate to; the '
+                f'checker ships with the checkout, not with the installed package. Run '
+                f'`capability-matrix` without --check to print the artifact, or run the check '
+                f'from a checkout')
+        argv = [sys.executable or 'python', str(script), '--check', '--json']
+        if matrix:
+            argv += ['--matrix', str(target)]
+        if doc:
+            argv += ['--doc', str(doc)]
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=1200)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise MethodDispatchRefused(
+                'CAPABILITY_MATRIX_CHECK_MISSING',
+                f'the delegated check could not run: {type(error).__name__}: {error}') from error
+        if done.stdout:
+            sys.stdout.write(done.stdout)
+        if done.returncode != 0 and done.stderr.strip():
+            # The checker's own explanation goes to stderr with its own code (2 = could not
+            # build), never rewritten into this tool's envelope: the subject is the checker.
+            sys.stderr.write(done.stderr)
+        return None, done.returncode
+    if not target.is_file():
+        raise MethodDispatchRefused(
+            'CAPABILITY_MATRIX_MISSING',
+            f'{target} is not in this tree: there is no matrix to print, and an empty one '
+            f'would be a claim that this tool can do nothing')
+    text = target.read_text(encoding='utf-8')
+    sys.stdout.write(text)
+    return None, 0
+
+
 def matrix_row(block, name, path=None):
     """The matrix rows for one method, read tolerantly: the lane's schema is its own."""
     if not block.get('present') or block.get('code'):
@@ -994,7 +1240,7 @@ def _operand_argv(spec, operands):
     return argv, unfilled
 
 
-def dispatch(name, reach, *, operands, dry_run=False):
+def dispatch(name, reach, *, operands, dry_run=False, spec=None):
     """Run one row's door; the report says what ran, what it cost, and what is next.
 
     Three outcomes, and the difference matters to a caller: a door that ran (``executed``
@@ -1006,9 +1252,15 @@ def dispatch(name, reach, *, operands, dry_run=False):
     verb's own — the same one a reader gets by typing the command. Re-implementing the
     verb here would be a second copy of the contract, and the copy is what drifts.
     """
-    spec = DOORS.get(name)
-    if spec is not None and spec['kind'] == 'module' and not spec['argv']:
-        spec = _lab_door(name)
+    if spec is None:
+        # A caller that already resolved the door (``reachability`` did, from the row's own
+        # ``reachable_by`` or from its ``entrypoint``) hands it in. Re-deriving it here from
+        # the static table would mean a row whose door lives in its published claim reports a
+        # command the dispatcher then cannot find -- the report says "run this" and the run
+        # says "nothing to run", which is the same contradiction P12 was.
+        spec = DOORS.get(name)
+        if spec is not None and spec['kind'] == 'module' and not spec['argv']:
+            spec = _lab_door(name)
     if spec is None:
         return {'executed': False, 'code': reach.get('reason_code') or 'METHOD_NOT_REACHABLE',
                 'message': reach.get('reason') or 'this row names no command that runs here',
@@ -1174,7 +1426,7 @@ def _run_lab(name, lab_out=None):
 
 
 def method_report(name, catalog, parser, *, operands=None, dry_run=False,
-                  require_capability=False, matrix_path=None):
+                  require_capability=False, matrix_path=None, door=None):
     """The one document `jdewitt method` prints: the door, the run, the cost, the next."""
     from .nextsteps import cli_line, declare
     operands = operands or {}
@@ -1185,22 +1437,44 @@ def method_report(name, catalog, parser, *, operands=None, dry_run=False,
             'METHOD_UNKNOWN',
             f'{name!r} is not a row of the method catalogue; `methods` lists '
             f'{len(rows)} rows ({", ".join(sorted(rows)[:6])}, ...)')
-    reach = reachability(name, rows[name], parser)
+    # The catalogue row, held before `rows` is rebound to the matrix rows below: the door has
+    # to be resolved from the catalogue, not from a capability artifact.
+    catalogue_row = rows[name]
+    reach = reachability(name, catalogue_row, parser, door=door)
     matrix = capability_matrix(matrix_path)
-    verified = matrix_row(matrix, name, matrix_path)
+    rows = matrix_row(matrix, name, matrix_path)
+    # A row that exists is not a row that says yes. The matrix ships every method row with
+    # `verified: false` today, so a gate keyed on EXISTENCE would open every door while the
+    # artifact in front of the reader says nothing is verified -- the flag would promise a
+    # check it does not perform.
+    verified_rows = [row for row in (rows or []) if row.get('verified') is True]
     document = {
         # Stamped from HOUSE_SCHEMAS by the CLI as well; set here so a caller that uses this
         # function directly gets a document that names its own contract.
         'schema': SCHEMA_ID, 'command': 'method',
         'method': name, 'status': reach['status'], 'entrypoint': reach['entrypoint'],
+        # Which door this document is about: `None` when the row has one command, the
+        # sub-verb when `--reach` selected one out of a family.
+        'door': door,
         'dispatch_kind': reach['dispatch_kind'], 'reachable_by': reach['reachable_by'],
+        # Every door the row names, with whether each parses: `glp` has three verbs and a
+        # report that showed only the first would hide two of them.
+        'reachable_doors': reach['doors'],
+        # The row's OWN words about what each of its verbs needs, kept apart from the
+        # structured `needs` this lane probes: probing answers "can it run here", the row's
+        # prose answers "what does it want", and merging them would lose the second.
+        'needs_by_door': reach['needs_by_door'],
         'dispatch_target': reach['dispatch_target'], 'reaches': reach['reaches'],
         'produces': reach['produces'], 'needs': reach['needs'],
         'refuses_when': reach['refuses_when'], 'runnable_now': reach['runnable_now'],
         'not_runnable_because': reach['not_runnable_because'],
-        'capability': dict(matrix, rows_for_method=None if verified is None else len(verified),
-                           verified=None if verified is None else
-                           [row.get('verified') for row in verified]),
+        # What the matrix SAYS, not what it says exists: `rows_for_method` counts the rows,
+        # `verified` lists what each of them claims (today: [False] for all 18 methods), and
+        # `verified_any` is the only field `--require-capability` may act on.
+        'capability': dict(matrix, rows_for_method=None if rows is None else len(rows),
+                           verified=None if rows is None else
+                           [row.get('verified') for row in rows],
+                           verified_any=bool(verified_rows)),
         'operands': {'supplied': {key: str(value) for key, value in operands.items()
                                   if value is not None and not (key == 'extra' and not value)},
                      'note': 'only the operands this door declares are forwarded'},
@@ -1213,13 +1487,22 @@ def method_report(name, catalog, parser, *, operands=None, dry_run=False,
                 f'--require-capability was asked for and {matrix["path"]} is not in this '
                 f'tree: no capability was measured, so nothing here may be called verified',
                 next_command=None)
-        if not verified:
+        if rows and not verified_rows:
+            from .errors import MethodDispatchRefused
+            seen = ', '.join(sorted({str(row.get('verified')) for row in rows}))
+            raise MethodDispatchRefused(
+                'METHOD_UNMEASURED',
+                f'--require-capability was asked for and {matrix["path"]} carries '
+                f'{len(rows)} row(s) for {name!r} whose `verified` is {seen}: the matrix '
+                f'records the row and does not record it verified, so nothing here may open '
+                f'the door on its word')
+        if not rows:
             from .errors import MethodDispatchRefused
             raise MethodDispatchRefused(
                 'METHOD_UNMEASURED',
                 f'--require-capability was asked for and {matrix["path"]} carries no row for '
                 f'{name!r}: the matrix is not a measurement of this method')
-    if reach['reachable_by'] is None:
+    if not has_runnable_door(reach):
         # Nothing ran and nothing can: the document still carries the same eleven keys as a
         # success, because a client that has to branch on the SHAPE of a refusal is being
         # asked to parse prose.
@@ -1233,12 +1516,22 @@ def method_report(name, catalog, parser, *, operands=None, dry_run=False,
         # and no move. Browsing what this interpreter CAN run is the honest next step when
         # the row itself names no command.
         browse = cli_line('methods', '--runnable')
-        document['refused'] = {'code': reach['reason_code'] or 'METHOD_NOT_REACHABLE',
-                               'message': reach['reason'], 'next': browse}
-        document['next'] = browse
+        refused = {'code': reach['reason_code'] or 'METHOD_NOT_REACHABLE',
+                   'message': reach['reason'], 'next': browse}
+        if reach['reason_code'] == 'METHOD_DOOR_UNKNOWN':
+            # A door name the row does not publish is fixed by reading the row's OWN doors,
+            # not by browsing what this interpreter can run -- and certainly not by running
+            # the row's first door, which would take a different verb of the same family.
+            # The real names travel in the refusal so the remedy needs no second call.
+            refused['doors'] = [{'name': door_row['name'], 'command': door_row['command']}
+                                for door_row in reach['doors']]
+            refused['next'] = cli_line('explain-error', 'METHOD_DOOR_UNKNOWN')
+        document['refused'] = refused
+        document['next'] = refused['next']
         declare(document)
         return document, 1
-    result = dispatch(name, reach, operands=operands, dry_run=dry_run)
+    resolved, _reason = _spec_for(name, catalogue_row, parser, door=door)
+    result = dispatch(name, reach, operands=operands, dry_run=dry_run, spec=resolved)
     document['dry_run'] = bool(dry_run)
     document['executed'] = result['executed']
     document['dispatch'] = {'code': result['code'], 'message': result.get('message'),

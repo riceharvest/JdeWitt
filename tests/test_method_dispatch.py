@@ -213,6 +213,73 @@ def test_the_gate_bites_on_a_claim_that_is_not_a_command_at_all():
     assert failure['code'] == 'CLAIMED_DOOR_UNRESOLVED', failure
 
 
+def test_a_family_row_is_held_to_every_door_it_publishes():
+    """A mapping is not decoration: one broken verb fails the row, named by its sub-verb."""
+    from jdewitt.dispatch import parity_report
+    catalog = {'methods': {'family': {'status': 'implemented', 'sources': [],
+                                      'full_model_b70_verified': False,
+                                      'entrypoint': 'glp emit|apply|bake', 'notes': '',
+                                      'reachable_by': {'emit': _module_line('glp', 'emit'),
+                                                       'bake': _module_line('glp', 'bake',
+                                                                            '--no-such-flag')},
+                                      'needs': {'emit': 'a fitted axis', 'bake': 'a GGUF'}}}}
+    report = parity_report(parser(), catalog=catalog)
+    assert report['ok'] is False, 'a door the parser refuses must fail the gate'
+    failure = [item for item in report['failures'] if item['method'] == 'family'][0]
+    assert failure['code'] == 'REACHABLE_BY_DOES_NOT_RESOLVE', failure
+    # the door that broke is named, so a reader is not left to bisect three verbs
+    assert "door 'bake'" in failure['why'], failure['why']
+    assert "door 'emit'" not in failure['why'], failure['why']
+
+
+def test_a_family_row_whose_doors_all_resolve_stands_like_any_other_row():
+    """`glp` publishes three verbs; each one parses, and the row is reachable, not special."""
+    from jdewitt.dispatch import annotate_catalog, reachability
+    from jdewitt.methods import method_catalog
+    rows = method_catalog()['methods']
+    if 'glp' not in rows:  # the row belongs to another lane; absent is not a failure here
+        import pytest
+        pytest.skip('this tree carries no glp row')
+    reach = reachability('glp', rows['glp'], parser())
+    doors = {door['name']: door for door in reach['doors']}
+    assert set(doors) == {'emit', 'apply', 'bake'}, doors
+    assert all(door['resolves'] for door in doors.values()), doors
+    assert reach['reachable_by'] and reach['unexplained'] is False, reach['reason']
+    # the row's own prose about each door survives beside the structured probe
+    assert set(reach['needs_by_door']) == {'emit', 'apply', 'bake'}, reach['needs_by_door']
+    catalog, _reach = annotate_catalog({'methods': {'glp': rows['glp']}}, parser())
+    row = catalog['methods']['glp']
+    assert {door['name'] for door in row['doors']} == {'emit', 'apply', 'bake'}, row['doors']
+    assert row['needs_by_door']['bake'], 'the published need for bake was dropped'
+
+
+def test_reach_selects_one_door_and_refuses_a_name_the_row_does_not_publish():
+    from jdewitt.dispatch import method_report
+    from jdewitt.errors import MethodDispatchRefused
+    from jdewitt.methods import method_catalog
+    rows = method_catalog()['methods']
+    if 'glp' not in rows:
+        import pytest
+        pytest.skip('this tree carries no glp row')
+    document, code = method_report('glp', {'methods': rows}, parser(), door='bake',
+                                   dry_run=True)
+    assert document['door'] == 'bake', document['door']
+    assert document['reachable_by'].endswith('glp bake'), document['reachable_by']
+    assert code in (0, 1), code
+    # An unpublished name is refused as a DOCUMENT, like every other refusal of this verb --
+    # exit 1, the same keys, and the row's real doors carried in the refusal so the remedy
+    # needs no second call. It must not fall through and run a different verb of the family.
+    document, code = method_report('glp', {'methods': rows}, parser(), door='no-such-verb',
+                                   dry_run=True)
+    refused = document['refused']
+    assert code == 1, (code, refused)
+    assert refused['code'] == 'METHOD_DOOR_UNKNOWN', refused
+    assert document['executed'] is False and document['dispatch']['command'] is None, document
+    assert {door['name'] for door in refused['doors']} == {'emit', 'apply', 'bake'}, refused
+    assert refused['next'], 'a refusal still has to name a move'
+    assert MethodDispatchRefused  # the class is the same envelope; imported above deliberately
+
+
 def test_the_gate_bites_on_a_row_whose_entry_point_selects_nothing():
     """`entrypoint: run` is the P12 drift itself: the verb takes no method name."""
     from jdewitt.dispatch import parity_report

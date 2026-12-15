@@ -58,7 +58,14 @@ from jdewitt.errors import EXPLAINER, error_code  # noqa: E402
 # prefix is what keeps `method`'s refusals named rather than generic (see
 # METHOD_CHAIN_DOC_UNSPLICEABLE, which exists because INPUT_ERROR was the wrong name for a
 # doc-splice failure).
-OWNED_PREFIXES = ('RELOCATE_', 'EXPERT_MASS_', 'ROUTING_', 'REABLATE_', 'METHOD_')
+#
+# `GLP_` is claimed with the code merge that made the lane legible: `jdewitt.glp` keeps its
+# own `GlpRefused` and its own `EXPLAINERS` (a lane editing `errors.py` would turn every
+# parallel edit into a conflict), and it exported nine codes while explaining two. Owning the
+# prefix is what turned the other seven from "raised and unexplained" into a failing gate;
+# `errors.LANE_EXPLAINERS` folds the lane's rows in, and the seven it had not written are
+# registered there, so `explain-error` answers for all nine.
+OWNED_PREFIXES = ('RELOCATE_', 'EXPERT_MASS_', 'ROUTING_', 'REABLATE_', 'METHOD_', 'GLP_')
 
 # One literal, more than one legitimate vocabulary. Each row states WHO may raise it and
 # WHY sharing is honest — one meaning, one remedy, whichever module raised it. A vocabulary
