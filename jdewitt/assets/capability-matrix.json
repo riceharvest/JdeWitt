@@ -9428,6 +9428,21 @@
     "name": "behavioral_smoke"
    },
    {
+    "command": "{py} scripts/expertmass_check.py",
+    "group": "core",
+    "name": "expertmass_check"
+   },
+   {
+    "command": "{py} scripts/routing_capture_check.py",
+    "group": "core",
+    "name": "routing_capture_check"
+   },
+   {
+    "command": "{py} scripts/glp_check.py",
+    "group": "core",
+    "name": "glp_check"
+   },
+   {
     "command": "{py} scripts/relocate_check.py",
     "group": "core",
     "name": "relocate_check"

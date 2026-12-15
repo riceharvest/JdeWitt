@@ -586,7 +586,7 @@ that might exist.
 
 ### Gates
 
-26 entries in `scripts/gate_all.py`, the checks behind these claims: `ruff`, `help_audit`, `method_reachability`, `evidence_map`, `capability_matrix`, `architecture_config_audit`, `digest_audit`, `absence_audit`, `release_package`, `validate_notebook`, `status_page`, `study_flow`, `job_parser_diff`, `job_import_graph`, `behavioral_smoke`, `relocate_check`, `code_registry`, `methodparity_report`, `assemble_packet_check`, `gate_registry`, `provenance_audit`, `pytest_ratchet`, `rate_audit`, `readme_verbatim`, `reablate_check`, `release_repro_audit`.
+29 entries in `scripts/gate_all.py`, the checks behind these claims: `ruff`, `help_audit`, `method_reachability`, `evidence_map`, `capability_matrix`, `architecture_config_audit`, `digest_audit`, `absence_audit`, `release_package`, `validate_notebook`, `status_page`, `study_flow`, `job_parser_diff`, `job_import_graph`, `behavioral_smoke`, `expertmass_check`, `routing_capture_check`, `glp_check`, `relocate_check`, `code_registry`, `methodparity_report`, `assemble_packet_check`, `gate_registry`, `provenance_audit`, `pytest_ratchet`, `rate_audit`, `readme_verbatim`, `reablate_check`, `release_repro_audit`.
 
 ### Schemas
 
